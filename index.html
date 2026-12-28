@@ -32,6 +32,9 @@ nav button[aria-current=true]{background:var(--acc);color:var(--on)}nav button.f
 .it input:checked{background:var(--acc);border-color:var(--acc)}.it input:checked::after{content:"";width:7px;height:13px;margin-top:-3px;border:solid var(--on);border-width:0 3px 3px 0;transform:rotate(42deg)}
 .it b{font-size:18px}.it small{display:block;font-size:15px;color:var(--dim)}.it.on b{opacity:.6}.it.boss b{color:var(--acc)}.it.boss b::after{content:"Boss";font-size:14px;margin-left:9px;padding:0 7px;border:1px solid;border-radius:3px;font-weight:400}
 .it button{border:0;color:var(--dim);font-size:15px;text-decoration:underline;padding:6px 8px}
+.acts{display:flex;flex-wrap:wrap;justify-content:flex-end}
+.ed{border-bottom:1px solid var(--line);background:#0b2240;padding:16px;display:grid;gap:12px}.ed label{display:grid;gap:4px;color:var(--dim);font-size:15px}.ed input,.ed textarea{width:100%;color:var(--ink)}
+textarea{font:inherit;font-size:17px;padding:8px 12px;border:1px solid var(--line);border-radius:3px;background:var(--pan);resize:vertical}
 #pick{display:none}
 @media(max-width:820px){.list{grid-template-columns:minmax(0,1fr)}nav{display:none}#pick{display:block;width:100%;margin-bottom:14px}}
 @media(max-width:640px){.top{grid-template-columns:minmax(0,1fr)}.top .stage{display:none}}
@@ -232,7 +235,14 @@ const OBS=/overlay/.test(location.search+location.hash),ME=Math.random().toStrin
 const by={},all=[];D.forEach(s=>s.i.forEach(x=>{by[x[0]]=x;all.push(x)}));
 const blank=()=>({done:{},skip:{},cur:0,last:0});
 const nm=x=>{const m=x[1].match(/^(.*\S)\s*\(([^()]*)\)$/);return m&&isNaN(m[2])?[m[1],m[2]]:[x[1],'']};
-const place=x=>nm(x)[1]||x[3];
+// Brent's edits, by item id (or area-<first item id>). An empty edit means the original text.
+const edits={};let seen='';
+const ed=x=>{const e=edits[x[0]];return e&&e.n?e:null};
+const name=x=>ed(x)?ed(x).n:nm(x)[0],place=x=>ed(x)?ed(x).p||'':nm(x)[1]||x[3];
+const sub=x=>{const e=ed(x);if(e)return[e.p,e.d].filter(Boolean).join('. ');const p=nm(x)[1];return[p&&!x[3].includes(p)?p:'',x[3],x[2]].filter(Boolean).join('. ')};
+const akey=s=>'area-'+s.i[0][0],area=s=>(edits[akey(s)]||{}).n||s.s;
+const take=r=>{edits[r.id]=r.data||{};if(r.updated_at>seen)seen=r.updated_at};
+async function loadEdits(){for(let from=0,since=seen;;from+=1000){let q=db.from('er_items').select('id,data,updated_at').order('id').range(from,from+999);if(since)q=q.gte('updated_at',since);const rows=must(await q);rows.forEach(take);if(rows.length<1000)return}}
 let size=70;const okSize=n=>n>=40&&n<=100?+n:70;
 let db,S=blank(),run=null,runs=[],view=0,undo=[];
 const open=x=>!S.done[x[0]]&&!S.skip[x[0]],nDone=s=>s.i.filter(x=>S.done[x[0]]).length;
@@ -242,8 +252,8 @@ const must=r=>{if(r.error)throw r.error;return r.data};
 
 function overlay(flash){
  const s=D[S.cur],up=next(3),g=S.done[S.last]&&by[S.last];
- const li=(x,c)=>`<li class="${c}"><div class="cut">${E(nm(x)[0])}</div>${c!='done'&&place(x)?`<span class="cut">${E(place(x))}</span>`:''}</li>`;
- return `<div class="ov ${flash?'got':''}"><div class="sec">${E(s.s)}</div><ul>${g?li(g,'done'):''}${up.map((x,i)=>li(x,i?'':'now')).join('')||'<li class="now">Run complete</li>'}</ul><div class="num">${nDone(s)} of ${s.i.length}</div></div>`}
+ const li=(x,c)=>`<li class="${c}"><div class="cut">${E(name(x))}</div>${c!='done'&&place(x)?`<span class="cut">${E(place(x))}</span>`:''}</li>`;
+ return `<div class="ov ${flash?'got':''}"><div class="sec">${E(area(s))}</div><ul>${g?li(g,'done'):''}${up.map((x,i)=>li(x,i?'':'now')).join('')||'<li class="now">Run complete</li>'}</ul><div class="num">${nDone(s)} of ${s.i.length}</div></div>`}
 
 /* ---------- overlay for OBS ---------- */
 async function obsStart(){
@@ -254,11 +264,11 @@ async function obsStart(){
   document.body.style.setProperty('--u',okSize(st&&st.data.size)/100+'vw');
   const id=st&&st.data.run;if(!id){if(n==seq)$('obs').innerHTML=html='';return}
   const r=must(await db.from('er_runs').select('data').eq('id',id).maybeSingle());
-  if(n!=seq||!r)return;S=clean(r.data);
+  await loadEdits();if(n!=seq||!r)return;S=clean(r.data);
   const h=overlay(false);if(h!=html){$('obs').innerHTML=overlay(last!==null&&S.last&&S.last!=last);html=h}last=S.last;
  }catch(e){console.error(e)}};
  await pull();
- db.channel('er-obs').on('postgres_changes',{event:'*',schema:'public',table:'er_runs'},pull).on('postgres_changes',{event:'*',schema:'public',table:'er_state'},pull).subscribe(s=>{if(s=='SUBSCRIBED')pull()});
+ db.channel('er-obs').on('postgres_changes',{event:'*',schema:'public',table:'er_runs'},pull).on('postgres_changes',{event:'*',schema:'public',table:'er_state'},pull).on('postgres_changes',{event:'*',schema:'public',table:'er_items'},pull).subscribe(s=>{if(s=='SUBSCRIBED')pull()});
  setInterval(pull,10000)}
 
 /* ---------- saving ---------- */
@@ -280,19 +290,36 @@ async function point(id){must(await db.from('er_state').upsert({id:'current',dat
 function draw(){
  const n=all.filter(x=>S.done[x[0]]).length,miss=all.filter(x=>S.skip[x[0]]&&!S.done[x[0]]).length,up=next(1)[0];
  $('mini').innerHTML=overlay(false);
- $('now').innerHTML=`<p class="dim">You are in</p><h2>${E(D[S.cur].s)}</h2><p>${up?'Next: '+E(nm(up)[0]):'Run complete'}</p><div class="meter"><i style="width:${n/all.length*100}%"></i></div><p class="dim">${n.toLocaleString()} of ${all.length.toLocaleString()} done, ${miss} missed</p>`;
+ $('now').innerHTML=`<p class="dim">You are in</p><h2>${E(area(D[S.cur]))}</h2><p>${up?'Next: '+E(name(up)):'Run complete'}</p><div class="meter"><i style="width:${n/all.length*100}%"></i></div><p class="dim">${n.toLocaleString()} of ${all.length.toLocaleString()} done, ${miss} missed</p>`;
  $('runs').innerHTML=runs.map(r=>`<option value="${E(r.id)}">${E(r.data.name||'Run')}</option>`).join('');$('runs').value=run;
  const st=$('nav').scrollTop;
- $('nav').innerHTML=D.map((s,i)=>`<button data-v="${i}" aria-current="${i==view}" class="${nDone(s)==s.i.length?'full':''}"><span>${E(s.s)}</span><small>${i==S.cur?'Here now':nDone(s)+'/'+s.i.length}</small></button>`).join('');$('nav').scrollTop=st;
- $('pick').innerHTML=D.map((s,i)=>`<option value="${i}">${E(s.s)} (${nDone(s)}/${s.i.length})</option>`).join('');$('pick').value=view;
+ $('nav').innerHTML=D.map((s,i)=>`<button data-v="${i}" aria-current="${i==view}" class="${nDone(s)==s.i.length?'full':''}"><span>${E(area(s))}</span><small>${i==S.cur?'Here now':nDone(s)+'/'+s.i.length}</small></button>`).join('');$('nav').scrollTop=st;
+ $('pick').innerHTML=D.map((s,i)=>`<option value="${i}">${E(area(s))} (${nDone(s)}/${s.i.length})</option>`).join('');$('pick').value=view;
  const q=$('q').value.trim().toLowerCase(),f=$('show').value,wide=q||f=='miss';
- let L=wide?all:D[view].i;if(q)L=L.filter(x=>(x[1]+' '+x[2]+' '+x[3]).toLowerCase().includes(q));
+ let L=wide?all:D[view].i;if(q)L=L.filter(x=>(name(x)+' '+sub(x)).toLowerCase().includes(q));
  if(f=='left')L=L.filter(x=>!S.done[x[0]]);if(f=='miss')L=L.filter(x=>S.skip[x[0]]&&!S.done[x[0]]);
  $('head').innerHTML=wide?`<h2>${q?'Search results':'Missed so far'}</h2><p class="dim">${L.length>150?'First 150 of ':''}${L.length} found</p>`:
- `<h2>${E(D[view].s)}</h2>${view==S.cur?(view<D.length-1?'<button class="go" id="move">Move on to next area</button>':''):'<button class="go" id="here">I’m here now</button>'}`;
- $('items').innerHTML=L.slice(0,150).map(x=>{const[a,p]=nm(x),on=!!S.done[x[0]],sk=S.skip[x[0]]&&!on,sub=[p&&!x[3].includes(p)?p:'',x[3],x[2]].filter(Boolean).join('. ');
- return `<div class="it ${on?'on':''} ${x[4]=='b'?'boss':''}"><label><input type="checkbox" id="i${x[0]}" data-r="${x[0]}" ${on?'checked':''}><span><b>${E(a)}</b>${sub?`<small>${E(sub)}</small>`:''}</span></label>${on?'':`<button data-s="${x[0]}">${sk?'Missed, put back':'Skip for now'}</button>`}</div>`}).join('')||'<p class="dim" style="padding:20px 0">Nothing here. Change the filter or search to see more.</p>';
+ `<h2>${E(area(D[view]))}</h2><div class="row"><button id="rename">Rename area</button>${view==S.cur?(view<D.length-1?'<button class="go" id="move">Move on to next area</button>':''):'<button class="go" id="here">I’m here now</button>'}</div>${editing==akey(D[view])?form(editing,1):''}`;
+ $('items').innerHTML=L.slice(0,150).map(x=>{if(editing==x[0])return form(x[0]);const on=!!S.done[x[0]],sk=S.skip[x[0]]&&!on,t=sub(x);
+ return `<div class="it ${on?'on':''} ${x[4]=='b'?'boss':''}"><label><input type="checkbox" id="i${x[0]}" data-r="${x[0]}" ${on?'checked':''}><span><b>${E(name(x))}</b>${t?`<small>${E(t)}</small>`:''}</span></label><div class="acts">${on?'':`<button data-s="${x[0]}">${sk?'Missed, put back':'Skip for now'}</button>`}<button data-e="${x[0]}" aria-label="Edit ${E(name(x))}">Edit</button></div></div>`}).join('')||'<p class="dim" style="padding:20px 0">Nothing here. Change the filter or search to see more.</p>';
  $('undo').disabled=!undo.length}
+/* ---------- editing text ---------- */
+let editing=null,draft=null;
+function form(id,isArea){const has=(edits[id]||{}).n;return `<form class="ed" data-form="${id}" style="${isArea?'width:100%':''}"><label>${isArea?'Area name':'Name'}<input type="text" name="n" id="edn" maxlength="140" value="${E(draft.n)}"></label>${isArea?'':`<label>Place, shown under the name in the video<input type="text" name="p" id="edp" maxlength="140" value="${E(draft.p)}"></label><label>Details, shown only on this page<textarea name="d" id="edd" rows="2" maxlength="600">${E(draft.d)}</textarea></label>`}<div class="row"><button class="go">Save changes</button><button type="button" data-x="cancel">Cancel</button>${has?'<button type="button" data-x="restore">Restore original text</button>':''}</div></form>`}
+function edit(id,d){editing=id;draft=d;draw();$('edn').focus();$('edn').select()}
+const closeEdit=()=>{editing=draft=null;draw()};
+async function saveEdit(id,data){
+ const row={id:String(id),data,updated_at:new Date().toISOString()};say('Saving');
+ try{must(await db.from('er_items').upsert(row));take(row);if(editing==id)editing=draft=null;draw();say(dirty?'Saving':'All changes saved')}
+ catch(e){console.error(e);say('Edit not saved. Check your connection and save again.',1)}}
+$('body').addEventListener('input',e=>{if(e.target.closest('.ed'))draft[e.target.name]=e.target.value});
+$('body').addEventListener('keydown',e=>{if(e.key=='Escape'&&e.target.closest('.ed'))closeEdit()});
+$('body').addEventListener('submit',e=>{const f=e.target.closest('.ed');if(!f)return;e.preventDefault();
+ const t=k=>(draft[k]||'').replace(/\s+/g,' ').trim(),id=f.dataset.form;if(!t('n')){say('Give it a name before saving.',1);$('edn').focus();return}
+ saveEdit(id,id.startsWith('area-')?{n:t('n')}:{n:t('n'),p:t('p'),d:t('d')})});
+$('body').addEventListener('click',e=>{const x=e.target.dataset.x;if(x=='cancel')closeEdit();if(x=='restore')saveEdit(editing,{});
+ const i=e.target.dataset.e;if(i){const o=by[i],w=ed(o);edit(o[0],w?{n:w.n,p:w.p||'',d:w.d||''}:{n:nm(o)[0],p:place(o),d:[o[3]!=place(o)?o[3]:'',o[2]].filter(Boolean).join('. ')})}
+ if(e.target.id=='rename')edit(akey(D[view]),{n:area(D[view])})});
 const act=f=>{undo.push(JSON.stringify([S,view]));if(undo.length>50)undo.shift();f();save();draw()};
 const roll=()=>{const was=S.cur;while(S.cur<D.length-1&&!D[S.cur].i.some(open))S.cur++;if(S.cur!=was)view=S.cur};
 const navTo=()=>{const b=$('nav').querySelector('[aria-current=true]');if(b)$('nav').scrollTop=b.offsetTop-150};
@@ -303,7 +330,7 @@ function ask(){$('new').hidden=false;$('cancel').hidden=!runs.length;$('rname').
 async function appStart(){
  $('app').hidden=false;let wanted;
  try{runs=must(await db.from('er_runs').select('id,data').order('updated_at',{ascending:false}));
-  const st=must(await db.from('er_state').select('data').eq('id','current').maybeSingle());wanted=st&&st.data.run;size=okSize(st&&st.data.size);$('size').value=size;$('sizeout').textContent=size+'%';
+  const st=must(await db.from('er_state').select('data').eq('id','current').maybeSingle());wanted=st&&st.data.run;await loadEdits();size=okSize(st&&st.data.size);$('size').value=size;$('sizeout').textContent=size+'%';
  }catch(e){console.error(e);say('Could not reach your saved runs. Trying again.',1);setTimeout(appStart,5000);return}
  let u=null;try{u=JSON.parse(localStorage.getItem('er-unsaved'))}catch(e){}
  const back=u&&runs.find(r=>r.id==u.run);
@@ -312,7 +339,7 @@ async function appStart(){
  db.channel('er-app').on('postgres_changes',{event:'*',schema:'public',table:'er_runs'},async p=>{
   const id=p.new&&p.new.id;if(!id)return;let r;try{r=must(await db.from('er_runs').select('id,data').eq('id',id).maybeSingle())}catch(e){return}
   if(!r||r.data.by==ME)return;const i=runs.findIndex(x=>x.id==id);i<0?runs.push(r):runs[i]=r;
-  if(id==run){if(!dirty){const follow=view==S.cur;S=clean(r.data);if(follow)view=S.cur;undo=[];draw()}}else if(run)draw()}).subscribe()}
+  if(id==run){if(!dirty){const follow=view==S.cur;S=clean(r.data);if(follow)view=S.cur;undo=[];draw()}}else if(run)draw()}).on('postgres_changes',{event:'*',schema:'public',table:'er_items'},async()=>{try{await loadEdits();if(run)draw()}catch(e){console.error(e)}}).subscribe()}
 
 $('nav').onclick=e=>{const b=e.target.closest('[data-v]');if(b)go(+b.dataset.v)};
 $('pick').onchange=e=>go(+e.target.value);

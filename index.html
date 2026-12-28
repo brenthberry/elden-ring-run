@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Elden Ring run checklist</title>
-<!-- Checklist: open this page normally. OBS overlay: same address with ?overlay on the end. Data: Supabase tables er_runs and er_state. -->
+<!-- Checklist: open this page normally. OBS overlay: same address with ?overlay on the end. Route map editor: ?map on the end. Data: Supabase tables er_runs, er_state and er_items. -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Philosopher:wght@400;700&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#0f2c4d;--pan:#17406b;--line:#3f78ab;--ink:#eaf5ff;--dim:#a9cbe8;--acc:#7be0ff;--on:#0b2440}
@@ -54,10 +54,39 @@ body.obs{background:transparent!important;overflow:hidden;--u:1vw}
 .ov.got li.done{animation:got 1.6s ease-out}.ov.got li.done::after{animation:gem 1.6s ease-out}
 @keyframes got{0%,35%{color:#fff}}@keyframes gem{0%{background:#fff;box-shadow:0 0 calc(2.4*var(--u)) calc(1*var(--u)) #7be0ff}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* Route map: overlay map (#mm) and the ?map editor. */
+#mm{position:absolute;right:calc(2.4*var(--u));top:calc(27*var(--u));width:calc(26*var(--u));opacity:0;transition:opacity .4s,top .4s;font:700 calc(1.4*var(--u))/1.2 Philosopher,Optima,sans-serif;color:#fff;text-align:end}
+#mm.show{opacity:1}
+.mbox{position:relative;height:calc(19*var(--u));padding:calc(.16*var(--u));background:#7be0ff;clip-path:polygon(4% 0,100% 0,100% 95%,96% 100%,0 100%,0 5%)}
+.mbox>div{height:100%;background:#10243a;clip-path:polygon(4% 0,100% 0,100% 95%,96% 100%,0 100%,0 5%)}
+.mv{isolation:isolate}.mcap{position:absolute;z-index:2;left:0;right:0;bottom:0;padding:calc(1.6*var(--u)) calc(1.8*var(--u)) calc(.6*var(--u));background:linear-gradient(#06182c00,#06182ce6 55%);text-shadow:0 0 .3em #06182c}
+.leaflet-container{background:#10243a!important;font:inherit}
+.gem{display:block;transform:rotate(45deg);background:#0f2c4d;border:2px solid #7be0ff;box-shadow:0 0 0 2px #06182c}
+.gem.done{background:#7be0ff;opacity:.75}.gem.boss{border-color:#ffb3a0}
+.gem.now{background:linear-gradient(135deg,#fff 50%,#4bb9f0 50%);border-color:#fff;box-shadow:0 0 0 3px #06182c,0 0 16px 6px #7be0ff}
+.gem.now.boss{background:linear-gradient(135deg,#fff 50%,#ff8d70 50%);box-shadow:0 0 0 3px #06182c,0 0 16px 6px #ff8d70}
+.tick{display:block;border-radius:50%;background:#7be0ff;border:2px solid #06182c}.tick.sel,.way.sel{outline:3px solid #fff;outline-offset:2px;border-radius:50%}
+.way{display:block}.way svg{display:block;width:100%;height:100%;overflow:visible}
+#maped{display:grid;grid-template-columns:400px minmax(0,1fr);height:100vh}
+#side{overflow-y:auto;padding:16px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:14px}
+#side h1{font-size:26px}#side select,#side input[type=search]{width:100%}
+#mlist{border-top:1px solid var(--line)}#mlist button{display:flex;justify-content:space-between;gap:10px;width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:start;padding:8px;line-height:1.2;align-items:center}
+#mlist button[aria-current=true]{background:var(--acc);color:var(--on)}#mlist small{flex:none;font-size:14px}
+#tools button{padding:6px 12px}#tools button[aria-pressed=true],#tabs button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--on)}
+#mwrap{position:relative}#big{position:absolute;inset:0}#tabs{position:absolute;z-index:1000;top:12px;left:60px;background:var(--bg);padding:6px;border-radius:3px}
+#prev{position:absolute;z-index:1000;right:14px;bottom:26px;--u:14px;width:calc(26*var(--u))}#prev p{background:var(--bg);padding:4px 10px;width:max-content;margin-left:auto}#prev #mm{position:static;width:auto}
+#prev.off #mm{display:none}#maped.pick .leaflet-container{cursor:crosshair}
+#setup{max-width:760px;margin:auto;padding:40px 20px;display:grid;gap:18px}#setup .card{border:1px solid var(--line);padding:16px;display:grid;gap:10px}
+@media(max-width:900px){#maped{grid-template-columns:minmax(0,1fr);grid-template-rows:55vh auto;height:auto}#mwrap{order:-1}#prev{display:none}}
 </style></head><body>
 <div id="obs" hidden></div>
+<div id="maped" hidden><aside id="side"><div class="row" style="justify-content:space-between"><h1>Route map</h1><a href="./" style="color:var(--acc)">Checklist</a></div><p id="msave" class="dim" role="status">Loading</p>
+<select id="marea" aria-label="Area"></select><input type="search" id="mq" placeholder="Find an item, boss or place" aria-label="Find an item, boss or place">
+<div id="sel"></div><div id="mlist"></div></aside>
+<div id="mwrap"><div id="big"></div><div id="tabs" class="row"></div><div id="prev"><p><label><input type="checkbox" id="prevon" checked> Show what viewers see</label></p><div id="mm"></div></div></div></div>
+<div id="setup" hidden></div>
 <main id="app" hidden>
-<header><h1>Elden Ring run checklist</h1><p id="save" class="dim" role="status">Loading your run</p></header>
+<header><h1>Elden Ring run checklist</h1><a id="tomap" href="?map" target="er-map" style="color:var(--acc)" hidden>Route map</a><p id="save" class="dim" role="status">Loading your run</p></header>
 <form id="new" class="row" hidden style="margin-bottom:18px"><label for="rname">Name this run</label><input type="text" id="rname" maxlength="60" style="flex:1 1 220px"><button class="go">Start this run</button><button type="button" id="cancel">Cancel</button></form>
 <div id="body" hidden>
 <div class="top"><div class="now"><div id="now"></div><div class="row"><select id="runs" aria-label="Run"></select><button id="fresh">Start a new run</button></div><div class="row"><label for="size">Overlay size</label><input type="range" id="size" min="40" max="100" step="5" value="70" style="flex:0 1 220px;min-height:44px;accent-color:var(--acc)"><output id="sizeout" for="size">70%</output></div></div><div class="stage" id="mini" aria-label="What the video overlay shows"></div></div>
@@ -243,7 +272,7 @@ const ed=x=>{const e=edits[x[0]];return e&&e.n?e:null};
 const name=x=>ed(x)?ed(x).n:nm(x)[0],place=x=>ed(x)?ed(x).p||'':nm(x)[1]||x[3];
 const sub=x=>{const e=ed(x);if(e)return[e.p,e.d].filter(Boolean).join('. ');const p=nm(x)[1];return[p&&!x[3].includes(p)?p:'',x[3],x[2]].filter(Boolean).join('. ')};
 const akey=s=>'area-'+s.first,area=s=>(edits[akey(s)]||{}).n||s.s;
-const take=r=>{if(/^(area-)?n?\d+$/.test(r.id)&&JSON.stringify(edits[r.id])!=JSON.stringify(r.data||{})){edits[r.id]=r.data||{};fresh=true}};
+const take=r=>{if(/^map-n?\d+$/.test(r.id))return takeMap(r);if(/^(area-)?n?\d+$/.test(r.id)&&JSON.stringify(edits[r.id])!=JSON.stringify(r.data||{})){edits[r.id]=r.data||{};fresh=true}};
 // Build the areas from the original list plus Brent's added items (after), new areas (brk) and removed items (x).
 function rebuild(){
  if(!fresh)return false;fresh=false;const at=S.at,va=D[view]&&D[view].first;
@@ -261,7 +290,7 @@ async function loadEdits(){ // true when something changed. Looks back a minute 
  const since=seen&&new Date(Date.parse(seen)-60000).toISOString();let top=seen;
  for(let from=0;;from+=1000){let q=db.from('er_items').select('id,data,updated_at').order('id').range(from,from+999);if(since)q=q.gte('updated_at',since);
   const rows=must(await q);rows.forEach(r=>{take(r);if(!top||Date.parse(r.updated_at)>Date.parse(top))top=r.updated_at});if(rows.length<1000)break}
- seen=top;return rebuild()}
+ seen=top;const m=mapFresh;mapFresh=false;return rebuild()||m}
 let size=70;const okSize=n=>n>=40&&n<=100?+n:70;
 let db,S=blank(),run=null,runs=[],view=0,undo=[];
 const open=x=>!S.done[x[0]]&&!S.skip[x[0]],nDone=s=>s.i.filter(x=>S.done[x[0]]).length;
@@ -276,19 +305,174 @@ function overlay(flash){
  const li=(x,c)=>`<li class="${c}"><div class="cut">${E(name(x))}</div>${c!='done'&&place(x)?`<span class="cut">${E(place(x))}</span>`:''}</li>`;
  return `<div class="ov ${flash?'got':''}"><div class="sec">${E(area(s))}</div><ul>${g?li(g,'done'):''}${up.map((x,i)=>li(x,i?'':'now')).join('')||`<li class="now">${ending()}</li>`}</ul><div class="num">${nDone(s)} of ${s.i.length}</div></div>`}
 
+/* ---------- route map ---------- */
+// Map rows live in er_items as map-<item id>: {m map, x, y, z zoom override, pts:[{m,x,y,t,l}]}. x and y are pixels on the full-size map image.
+// pts are the walk to the item, in order. t: warp (Site of Grace, line starts again here), down, up, portal, coffin. l: label.
+// Images: maps/maps.json {id:{name,w,h}} and maps/<id>/<level>/<col>_<row>.webp, level 0 full size, 1 half, 2 quarter, in 2048 px squares.
+const MAPMODE=!OBS&&/[?&]map/.test(location.search),TILE=2048,CAP=.6,MNAMES={over:'The Lands Between',under:'Underground',dlc:'Realm of Shadow'};
+const pins={};let MAPS=null,mapFresh=false;
+const takeMap=r=>{const id=r.id.slice(4),d=r.data||{};const t=Date.parse(r.updated_at);if(waiting.has(id)||t<(ver[id]||0))return;if(t)ver[id]=t;if(JSON.stringify(pins[id]||{})==JSON.stringify(d))return;if(d.m)pins[id]=d;else delete pins[id];mapFresh=true};
+const waiting=new Set(),ver={}; // ver: when each saved pin was last seen, so a slow reply can't bring back an older one
+const getMaps=async()=>{try{const r=await fetch('maps/maps.json',{cache:'no-cache'});if(r.ok){const m=await r.json();if(Object.keys(m).length)MAPS=m}else if(r.status!=404)throw r.status}catch(e){console.error(e);return false}return true};
+const script=(tag,o)=>new Promise((ok,no)=>{const s=Object.assign(document.createElement(tag),o,{onload:ok,onerror:no});document.head.append(s)});
+const leaflet=async()=>{if(window.L)return;const b='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet';await Promise.all([script('link',{rel:'stylesheet',href:b+'.css'}),script('script',{src:b+'.js'})])};
+const P=p=>[-p.y,p.x],sameSpot=(a,b)=>a.m==b.m&&a.x==b.x&&a.y==b.y;
+// The stretches of route to an item, one per map piece. Each point keeps i, its place in pts (-1 start, null the item).
+function leg(id){
+ const p=pins[id];if(!p||!MAPS[p.m])return null;const k=all.findIndex(x=>x[0]==id),pts=p.pts||[];let prev;
+ for(let i=k-1;i>=0&&!prev;i--)prev=pins[all[i][0]];
+ const L=[...pts.map((q,i)=>({...q,i})),{m:p.m,x:p.x,y:p.y,i:null}];
+ if(prev&&L[0].t!='warp'&&prev.m==L[0].m)L.unshift({m:prev.m,x:prev.x,y:prev.y,i:-1});
+ const segs=[];for(const q of L){const g=segs[segs.length-1];if(!g||q.t=='warp'||g[0].m!=q.m)segs.push([q]);else g.push(q)}
+ return segs.filter(g=>MAPS[g[0].m])}
+// What viewers see: only the stretch after the last warp.
+const shown=id=>{const g=leg(id);if(!g)return null;let i=g.length-1;while(i>0&&g[i][0].t!='warp')i--;return g.slice(i)};
+const ART={warp:'<path d="M12 1c2 6 4 8 10 11-6 3-8 5-10 11C10 17 8 15 2 12 8 9 10 7 12 1Z" fill="#ffe48a" stroke="#3a2500" stroke-width="1.6"/><path d="M12 6v12" stroke="#fff" stroke-width="1.6"/>',
+ down:'<circle cx="12" cy="12" r="10.5" fill="#0f2c4d" stroke="#7be0ff" stroke-width="2"/><path d="M12 6v11m-5-5 5 5 5-5" fill="none" stroke="#fff" stroke-width="2.4"/>',
+ up:'<circle cx="12" cy="12" r="10.5" fill="#0f2c4d" stroke="#7be0ff" stroke-width="2"/><path d="M12 18V7m-5 5 5-5 5 5" fill="none" stroke="#fff" stroke-width="2.4"/>',
+ portal:'<circle cx="12" cy="12" r="10.5" fill="#0f2c4d" stroke="#7be0ff" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="#9be8ff" stroke="#fff" stroke-width="2"/>',
+ coffin:'<circle cx="12" cy="12" r="10.5" fill="#0f2c4d" stroke="#7be0ff" stroke-width="2"/><path d="m9.5 5h5l2 4-2 10h-5l-2-10Z" fill="#cfe6f8" stroke="#06182c"/>'};
+const WAYS={warp:'Warp',down:'Way down',up:'Way up',portal:'Portal',coffin:'Coffin'};
+const icon=(html,s)=>L.divIcon({className:'',iconSize:[s,s],html});
+const gem=(c,s)=>icon(`<i class="gem ${c}" style="width:${s}px;height:${s}px"></i>`,s);
+const way=(t,s,c='')=>icon(`<i class="way ${c}" style="width:${s}px;height:${s}px"><svg viewBox="0 0 24 24">${ART[t]}</svg></i>`,s);
+function makeMap(el,opt){
+ const m=L.map(el,{crs:L.CRS.Simple,minZoom:-6,maxZoom:3,zoomSnap:0,attributionControl:false,...opt});let cur='',tiles;
+ m.use=id=>{if(cur==id)return;cur=id;if(tiles)tiles.remove();const{w,h}=MAPS[id],b=L.latLngBounds([-h+1,1],[-1,w-1]);
+  tiles=L.tileLayer('',{tileSize:TILE,minZoom:-6,maxZoom:3,minNativeZoom:-2,maxNativeZoom:0,noWrap:true,bounds:b,keepBuffer:1});
+  tiles.getTileUrl=c=>`maps/${id}/${-c.z}/${c.x}_${c.y}.webp`;tiles.addTo(m);m.setMaxBounds(L.latLngBounds([-h,0],[0,w]).pad(.3))};
+ m.which=()=>cur;return m}
+const trail=(g,layer,s=1)=>{const ll=g.map(P);if(ll.length<2)return;
+ L.polyline(ll,{color:'#06182c',weight:9*s,opacity:.8,interactive:false}).addTo(layer);
+ L.polyline(ll,{color:'#7be0ff',weight:5*s,dashArray:`${.1*s} ${9*s}`,interactive:false}).addTo(layer);};
+
+// The small map for the video.
+function miniMap(el){
+ el.innerHTML='<div class="mbox"><div><div class="mv" style="height:100%"></div><div class="mcap"></div></div></div>';
+ const box=el.querySelector('.mv'),cap=el.querySelector('.mcap'),m=makeMap(box,{zoomControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,touchZoom:false,inertia:false}),lay=L.layerGroup().addTo(m);
+ let at='',timer,fade,first=true;m.setView([0,0],-3);
+ const paint=(id,g,n,of,jump)=>{
+  const k=Math.max(.6,box.clientHeight/340),p=pins[id],mid=g[0].m,b=L.latLngBounds(g.map(P)),end=g[g.length-1];
+  const go=()=>{lay.clearLayers();m.invalidateSize({animate:false});const moved=m.which()!=mid;m.use(mid);
+   trail(g,lay,k);const spot=new Set();
+   D[where[id]].i.forEach(x=>{const q=pins[x[0]];if(!q||q.m!=mid||x[0]==id||sameSpot(q,p)||spot.has(q.x+','+q.y))return;spot.add(q.x+','+q.y);L.marker(P(q),{icon:gem((S.done[x[0]]?'done ':'')+(x[4]=='b'?'boss':''),11*k),interactive:false}).addTo(lay)});
+   g.forEach(q=>{if(q.t)L.marker(P(q),{icon:way(q.t,34*k),interactive:false,zIndexOffset:500}).addTo(lay)});
+   if(end.i==null)L.marker(P(end),{icon:gem('now '+(by[id]&&by[id][4]=='b'?'boss':''),20*k),interactive:false,zIndexOffset:900}).addTo(lay);
+   const pad=44*k;let z=m.getBoundsZoom(b,false,L.point(pad*2,pad*2+30*k));if(!isFinite(z)||z>CAP)z=CAP;if(p.z!=null&&end.i==null)z=p.z;
+   const c=m.unproject(m.project(b.getCenter(),z).add([0,14*k]),z);
+   if(jump||moved)m.setView(c,z,{animate:false});else m.flyTo(c,z,{duration:1.6});
+   const w=g[0].t=='warp'?g[0]:null,out=end.t?end:null;
+   cap.textContent=w?'Warp to '+(w.l||MAPS[mid].name):out?(out.l||WAYS[out.t]):MAPS[mid].name;el.classList.add('show')};
+  clearTimeout(fade);const cut=jump||m.which()!=mid||g[0].t=='warp';
+  if(first||!cut){first=false;go()}else{el.classList.remove('show');jump=true;fade=setTimeout(go,420)}};
+ return{map:m,show(id,force){const s=id&&shown(id),key=JSON.stringify([id,s,s&&pins[id].z,s&&D[where[id]].i.map(x=>[pins[x[0]],!!S.done[x[0]]])]);if(key==at&&!force)return;const same=at&&JSON.parse(at)[0]==id;at=key;
+  clearInterval(timer);if(!s||!s.length){clearTimeout(fade);el.classList.remove('show');first=true;return}
+  let n=0;paint(id,s[0],0,s.length,same||force);if(s.length>1)timer=setInterval(()=>{n=(n+1)%s.length;paint(id,s[n],n,s.length,true)},7000)}}}
+
+/* ---------- map editor (?map) ---------- */
+async function mapStart(){
+ const say=(t,bad)=>{$('msave').textContent=t;$('msave').style.color=bad?'#ffd0c2':''};
+ const ok=await getMaps();if(!MAPS)return ok?setup():(document.body.insertAdjacentHTML('beforeend','<p style="padding:30px">Could not load the map images. Refresh to try again.</p>'));
+ $('maped').hidden=false;
+ try{await leaflet();const st=must(await db.from('er_state').select('data').eq('id','current').maybeSingle());
+  if(st){const r=must(await db.from('er_runs').select('data').eq('id',st.data.run).maybeSingle());run=st.data.run;if(r)S=r.data}
+  await loadEdits();S=clean({...blank(),...S});rebuild()}catch(e){console.error(e);say('Could not reach your saved pins. Trying again.',1);setTimeout(()=>location.reload(),5000);return}
+ let sel=null,tool='pin',pt=null,undo=[],timer,busy=false,ar=S.cur;
+ try{const u=JSON.parse(localStorage.getItem('er-map-unsaved'))||{};for(const id in u){if(u[id].m)pins[id]=u[id];else delete pins[id];waiting.add(id)}}catch(e){}
+ const big=makeMap('big',{minZoom:-4,wheelPxPerZoomLevel:90,doubleClickZoom:false,zoomSnap:.25}),lay=L.layerGroup().addTo(big),mini=miniMap($('mm'));
+ const fit=id=>{big.use(id);big.setView([-MAPS[id].h/2,MAPS[id].w/2],-3,{animate:false})};
+ const keep=()=>{try{const u={};waiting.forEach(id=>u[id]=pins[id]||{});waiting.size?localStorage.setItem('er-map-unsaved',JSON.stringify(u)):localStorage.removeItem('er-map-unsaved')}catch(e){}};
+ const push=async()=>{if(busy||!waiting.size)return;busy=true;const rows=[...waiting].slice(0,200).map(id=>({id:'map-'+id,data:pins[id]||{}}));
+  try{must(await db.from('er_items').upsert(rows).select('id,updated_at')).forEach(r=>ver[r.id.slice(4)]=Date.parse(r.updated_at));rows.forEach(r=>{const id=r.id.slice(4);if(JSON.stringify(pins[id]||{})==JSON.stringify(r.data))waiting.delete(id)});keep();say(waiting.size?'Saving':'All changes saved');busy=false;if(waiting.size)push()}
+  catch(e){console.error(e);busy=false;say('Not saved yet. Trying again. Your pins are safe on this device.',1);clearTimeout(timer);timer=setTimeout(push,4000)}};
+ const change=(id,f,note=true)=>{id=String(id);if(note){undo.push([id,JSON.stringify(pins[id]||{})]);if(undo.length>100)undo.shift()}
+  const d=JSON.parse(JSON.stringify(pins[id]||{}));f(d);if(d.m)pins[id]=d;else delete pins[id];waiting.add(id);keep();say('Saving');clearTimeout(timer);timer=setTimeout(push,400);draw()};
+ const R=e=>({m:big.which(),x:Math.round(Math.min(MAPS[big.which()].w,Math.max(0,e.lng))),y:Math.round(Math.min(MAPS[big.which()].h,Math.max(0,-e.lat)))});
+ const before=id=>{for(let i=all.findIndex(x=>x[0]==id)-1;i>=0;i--)if(pins[all[i][0]])return pins[all[i][0]]};
+ const see=()=>{const p=pins[sel]||before(sel);if(!p||!MAPS[p.m])return;big.use(p.m);const g=pins[sel]&&leg(sel).filter(s=>s[0].m==p.m).pop();
+  if(g&&g.length>1)big.fitBounds(L.latLngBounds(g.map(P)),{padding:[120,120],maxZoom:.5,animate:false});else big.setView(P(p),Math.max(big.getZoom(),-.5),{animate:false})};
+ const choose=id=>{sel=id;pt=null;tool=pins[id]?'path':'pin';ar=where[id];see();draw();$('mlist').querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest'})};
+ function draw(){
+  lay.clearLayers();const cur=big.which(),p=pins[sel];
+  $('maped').classList.toggle('pick',sel!=null&&!!tool);
+  $('tabs').innerHTML=Object.keys(MAPS).map(k=>`<button data-m="${E(k)}" aria-pressed="${k==cur}">${E(MAPS[k].name)}</button>`).join('');
+  $('marea').innerHTML=D.map((s,i)=>`<option value="${i}">${E(area(s))} (${s.i.filter(x=>pins[x[0]]).length}/${s.i.length} pinned)</option>`).join('');$('marea').value=ar;
+  const q=$('mq').value.trim().toLowerCase(),LS=(q?all.filter(x=>(name(x)+' '+sub(x)).toLowerCase().includes(q)):D[ar].i).slice(0,150);
+  $('mlist').innerHTML=LS.map(x=>`<button data-i="${x[0]}" aria-current="${x[0]==sel}"><span>${E(name(x))}${place(x)?`<br><small>${E(place(x))}</small>`:''}</span><small>${pins[x[0]]?'Pinned':'No pin'}</small></button>`).join('')||'<p class="dim" style="padding:12px 0">Nothing found.</p>';
+  LS.forEach(x=>{const o=pins[x[0]];if(o&&o.m==cur&&x[0]!=sel)L.marker(P(o),{icon:gem(x[4]=='b'?'boss':'',13),title:name(x)}).on('click',()=>choose(x[0])).addTo(lay)});
+  if(p)leg(sel).forEach(g=>{if(g[0].m!=cur)return;trail(g,lay);
+   for(let i=1;i<g.length;i++)L.polyline([P(g[i-1]),P(g[i])],{weight:18,opacity:0}).on('click',e=>{L.DomEvent.stop(e);if(tool=='pin')return;const at=g[i].i==null?(pins[sel].pts||[]).length:g[i].i;change(sel,d=>(d.pts=d.pts||[]).splice(at,0,R(e.latlng)))}).addTo(lay);
+   g.forEach(o=>{if(o.i===-1)return;const end=o.i==null;
+    const mk=L.marker(P(o),{draggable:true,icon:end?gem('now '+(by[sel][4]=='b'?'boss':''),20):o.t?way(o.t,32,pt==o.i?'sel':''):icon(`<i class="tick ${pt==o.i?'sel':''}" style="width:14px;height:14px"></i>`,14),zIndexOffset:end?900:500}).addTo(lay);
+    mk.on('dragend',()=>{const n=R(mk.getLatLng());change(sel,d=>Object.assign(end?d:d.pts[o.i],n))});
+    mk.on('click',()=>{pt=end?null:o.i;draw()})})});
+  panel();mini.show($('prevon').checked&&p?sel:null)}
+ function panel(){
+  if(sel==null||!by[sel]){$('sel').innerHTML='<p class="dim">Choose an item below, then click the map where it is.</p>';return}
+  const p=pins[sel],x=by[sel],o=p&&pt!=null&&(p.pts||[])[pt],T=(k,l)=>`<button data-t="${k}" aria-pressed="${tool==k}">${l}</button>`;
+  const help={pin:p?'Click the map to move this item’s pin.':'Click the map where this item is.',path:'Click along the walk, in order, from the last item to this one. Click the line to add a point in between. Drag any point to move it.',warp:'Click the Site of Grace you warp to. The line starts again from there.'}[tool]||'Click where the way between maps is, then switch maps and carry on from the other end.';
+  $('sel').innerHTML=`<h2 style="font-size:23px">${E(name(x))}</h2>${sub(x)?`<p class="dim">${E(sub(x))}</p>`:''}
+  <div id="tools" class="row" style="margin:10px 0;gap:6px">${T('pin',p?'Move pin':'Place pin')}${p?T('path','Draw path')+Object.keys(WAYS).map(k=>T(k,WAYS[k])).join(''):''}</div><p>${help}</p>
+  ${o?`<div class="ed" style="margin-top:10px;border:1px solid var(--line)"><label>${o.t?WAYS[o.t]+' label, shown in the video':'Path point '+(pt+1)}${o.t?`<input type="text" id="lab" maxlength="60" value="${E(o.l||'')}" placeholder="Name of the place">`:''}</label><div class="row"><button data-a="del">Delete this point</button></div></div>`:''}
+  <div class="row" style="margin-top:10px;gap:6px">${!p&&before(sel)?'<button data-a="same">Same spot as last pin</button>':''}<button data-a="next" class="go">Next item</button>${p?`<button data-a="zoom">${p.z==null?'Use this zoom in video':'Back to automatic zoom'}</button>${(p.pts||[]).length?'<button data-a="clear">Clear path</button>':''}<button data-a="unpin">Remove pin</button>`:''}<button data-a="undo" ${undo.length?'':'disabled'}>Undo</button></div>`}
+ const back=()=>{const u=undo.pop();if(!u)return;pt=null;const d=JSON.parse(u[1]);if(u[0]!=sel){sel=u[0];ar=where[sel]}change(u[0],o=>{for(const k in o)delete o[k];Object.assign(o,d)},false);if(pins[sel])big.use(pins[sel].m);tool=pins[sel]?'path':'pin';draw()};
+ const drop=()=>{const i=pt;pt=null;change(sel,d=>d.pts.splice(i,1))};
+ big.on('click',e=>{if(sel==null)return;const n=R(e.latlng);
+  if(tool=='pin'){tool='path';change(sel,d=>Object.assign(d,n));return}
+  if(!pins[sel])return;const t=tool;pt=t=='path'?null:(pins[sel].pts||[]).length;if(t!='path')tool='path';change(sel,d=>(d.pts=d.pts||[]).push(t=='path'?n:{...n,t}));if(t!='path')$('lab')?.focus()});
+ $('tabs').onclick=e=>{const m=e.target.dataset.m;if(m){fit(m);draw()}};
+ $('mlist').onclick=e=>{const b=e.target.closest('[data-i]');if(b)choose(all.find(x=>x[0]==b.dataset.i)[0])};
+ $('marea').onchange=e=>{ar=+e.target.value;$('mq').value='';draw()};$('mq').oninput=draw;$('prevon').onchange=()=>{$('prev').classList.toggle('off',!$('prevon').checked);draw()};
+ $('sel').onclick=e=>{const t=e.target.dataset.t,a=e.target.dataset.a;if(t){tool=t;pt=null;draw()}
+  if(a=='del')drop();if(a=='undo')back();if(a=='clear'){pt=null;change(sel,d=>{delete d.pts})}
+  if(a=='unpin'){pt=null;tool='pin';change(sel,d=>{for(const k in d)delete d[k]})}
+  if(a=='same'){const b=before(sel);tool='path';change(sel,d=>Object.assign(d,{m:b.m,x:b.x,y:b.y}));see();draw()}
+  if(a=='zoom')change(sel,d=>{if(d.z==null){d.z=Math.round(big.getZoom()*100)/100}else delete d.z});
+  if(a=='next'){const i=all.findIndex(x=>x[0]==sel);if(all[i+1]){$('mq').value='';choose(all[i+1][0])}}};
+ $('sel').onchange=e=>{if(e.target.id=='lab'&&pt!=null){const v=e.target.value.trim();change(sel,d=>{if(v)d.pts[pt].l=v;else delete d.pts[pt].l})}};
+ addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&e.target.type!='checkbox'){if(e.key=='Enter')e.target.blur();return}
+  if((e.key=='Delete'||e.key=='Backspace')&&pt!=null){e.preventDefault();drop()}if(e.key=='z'&&(e.ctrlKey||e.metaKey)){e.preventDefault();back()}});
+ addEventListener('beforeunload',e=>{if(waiting.size)e.preventDefault()});
+ fit(Object.keys(MAPS)[0]);say('All changes saved');
+ const want=new URLSearchParams(location.search).get('map'),f=all.find(x=>x[0]==want)||next(1)[0]||all[0];choose(f[0]);if(waiting.size)push();
+ db.channel('er-map').on('postgres_changes',{event:'*',schema:'public',table:'er_items'},async()=>{try{if(await loadEdits()&&!document.activeElement.matches('#lab')){if(!by[sel])sel=null;ar=Math.min(ar,D.length-1);draw()}}catch(e){console.error(e)}}).subscribe()}
+
+// First-time setup: cuts big map pictures into the pieces the site needs, on this computer.
+function setup(){
+ const el=$('setup'),got={};el.hidden=false;
+ el.innerHTML=`<h1>Add the map pictures</h1><p>Choose one big picture for each map. This page cuts them up and saves a folder called maps on your computer. Upload that folder to the GitHub repo, next to index.html, and this page becomes the map editor.</p>`+
+ Object.keys(MNAMES).map(k=>`<div class="card"><label for="f-${k}"><b>${MNAMES[k]}</b></label><input type="file" id="f-${k}" data-k="${k}" accept="image/*"><p class="dim" id="s-${k}">No picture chosen</p></div>`).join('')+
+ `<div class="row"><button class="go" id="cut" disabled>Choose a folder and cut</button></div><p id="cutmsg" role="status"></p>`;
+ el.onchange=async e=>{const k=e.target.dataset.k,f=e.target.files[0];delete got[k];if(f)try{const b=await createImageBitmap(f);got[k]={f,w:b.width,h:b.height};b.close();$('s-'+k).textContent=`${got[k].w} x ${got[k].h}`}catch(x){$('s-'+k).textContent='That picture could not be opened.'}else $('s-'+k).textContent='No picture chosen';$('cut').disabled=!Object.keys(got).length};
+ $('cut').onclick=async()=>{const msg=t=>$('cutmsg').textContent=t;if(!window.showDirectoryPicker)return msg('This needs Chrome or Edge on a computer.');
+  let dir;try{dir=await showDirectoryPicker({mode:'readwrite'})}catch(e){return}$('cut').disabled=true;
+  try{const root=await dir.getDirectoryHandle('maps',{create:true}),json={};let n=0;
+   const put=async(d,name,blob)=>{const w=await(await d.getFileHandle(name,{create:true})).createWritable();await w.write(blob);await w.close()};
+   for(const k in MNAMES){if(!got[k])continue;const{f,w,h}=got[k],md=await root.getDirectoryHandle(k,{create:true}),b=await createImageBitmap(f);json[k]={name:MNAMES[k],w,h};
+    for(let z=0;z<3;z++){const s=TILE<<z,zd=await md.getDirectoryHandle(String(z),{create:true});
+     for(let x=0;x*s<w;x++)for(let y=0;y*s<h;y++){const c=new OffscreenCanvas(TILE,TILE),g=c.getContext('2d'),sw=Math.min(s,w-x*s),sh=Math.min(s,h-y*s);g.imageSmoothingQuality='high';g.drawImage(b,x*s,y*s,sw,sh,0,0,sw/(1<<z),sh/(1<<z));
+      await put(zd,x+'_'+y+'.webp',await c.convertToBlob({type:'image/webp',quality:.86}));msg('Cutting '+MNAMES[k]+', piece '+ ++n)}}
+    b.close()}
+   await put(root,'maps.json',new Blob([JSON.stringify(json)]));msg(`Done. ${n} pieces are in the maps folder. Upload that folder to GitHub, then refresh this page.`)
+  }catch(e){console.error(e);msg('Cutting stopped: '+e.message)}$('cut').disabled=false}}
+
 /* ---------- overlay for OBS ---------- */
 async function obsStart(){
- document.body.classList.add('obs');$('obs').hidden=false;
- let html='',last=null,seq=0;
+ document.body.classList.add('obs');$('obs').hidden=false;$('obs').innerHTML='<div id="ovl"></div>';const box=$('ovl');
+ let html='',last=null,seq=0,mini=null,big='';
+ // The map is extra: if it fails to load, the checklist carries on without it and tries again.
+ const maps=async()=>{try{if(!await getMaps())throw 1;if(!MAPS)return;await leaflet();const d=document.createElement('div');$('mm').remove();d.id='mm';$('obs').append(d);mini=miniMap(d);pull()}catch(e){console.error(e);setTimeout(maps,15000)}};
+ const mapNow=()=>{if(!mini)return;const ov=box.querySelector('.ov'),u=parseFloat(getComputedStyle(document.body).getPropertyValue('--u'))*innerWidth/100;if(ov)$('mm').style.top=`calc(${Math.max(27,Math.ceil((ov.offsetTop+ov.offsetHeight)/u+1))}*var(--u))`;
+  const up=next(1)[0],k=u+'|'+innerWidth;mini.show(up&&up[0],k!=big);big=k};
  const pull=async()=>{const n=++seq;try{
   const st=must(await db.from('er_state').select('data').eq('id','current').maybeSingle());
   document.body.style.setProperty('--u',okSize(st&&st.data.size)/100+'vw');
-  const id=st&&st.data.run;if(!id){if(n==seq)$('obs').innerHTML=html='';return}
+  const id=st&&st.data.run;if(!id){if(n==seq){box.innerHTML=html='';if(mini)mini.show(null)}return}
   const r=must(await db.from('er_runs').select('data').eq('id',id).maybeSingle());
   await loadEdits();if(n!=seq||!r)return;S=clean(r.data);
-  const h=overlay(false);if(h!=html){$('obs').innerHTML=overlay(last!==null&&S.last&&S.last!=last);html=h}last=S.last;
+  const h=overlay(false);if(h!=html){box.innerHTML=overlay(last!==null&&S.last&&S.last!=last);html=h}last=S.last;try{mapNow()}catch(e){console.error(e)}
  }catch(e){console.error(e)}};
- await pull();
+ await pull();maps();
  db.channel('er-obs').on('postgres_changes',{event:'*',schema:'public',table:'er_runs'},pull).on('postgres_changes',{event:'*',schema:'public',table:'er_state'},pull).on('postgres_changes',{event:'*',schema:'public',table:'er_items'},pull).subscribe(s=>{if(s=='SUBSCRIBED')pull()});
  setInterval(pull,10000)}
 
@@ -324,7 +508,7 @@ function draw(){
  `<h2>${E(area(D[view]))}</h2><div class="row"><button id="rename">Rename area</button><button id="additem">Add item</button><button id="addarea">Add area</button>${view==S.cur?(view<D.length-1?'<button class="go" id="move">Move on to next area</button>':''):'<button class="go" id="here">I’m here now</button>'}</div>${[akey(D[view]),'new:'+endOf(view)].includes(editing)?form():''}`;
  $('items').innerHTML=L.slice(0,150).map(x=>{const below=editing=='add:'+x[0]?form():'';if(editing==x[0]||editing=='split:'+x[0])return form();
  if(f=='gone')return `<div class="it"><div style="padding:10px 0"><b>${E(name(x))}</b><small>${E(sub(x))}</small></div><div class="acts"><button data-back="${x[0]}">Put back</button></div></div>`;const on=!!S.done[x[0]],sk=S.skip[x[0]]&&!on,t=sub(x);
- return `<div class="it ${on?'on':''} ${x[4]=='b'?'boss':''}"><label><input type="checkbox" id="i${x[0]}" data-r="${x[0]}" ${on?'checked':''}><span><b>${E(name(x))}</b>${t?`<small>${E(t)}</small>`:''}</span></label><div class="acts">${on?'':`<button data-s="${x[0]}">${sk?'Missed, put back':'Skip for now'}</button>`}<button data-e="${x[0]}" aria-label="Edit ${E(name(x))}">Edit</button></div></div>`+below}).join('')||'<p class="dim" style="padding:20px 0">Nothing here. Change the filter or search to see more.</p>';
+ return `<div class="it ${on?'on':''} ${x[4]=='b'?'boss':''}"><label><input type="checkbox" id="i${x[0]}" data-r="${x[0]}" ${on?'checked':''}><span><b>${E(name(x))}</b>${t?`<small>${E(t)}</small>`:''}</span></label><div class="acts">${on?'':`<button data-s="${x[0]}">${sk?'Missed, put back':'Skip for now'}</button>`}<button data-e="${x[0]}" aria-label="Edit ${E(name(x))}">Edit</button>${MAPS?`<a href="?map=${x[0]}" target="er-map" style="color:var(--dim);font-size:15px;padding:10px 8px" aria-label="Map for ${E(name(x))}">Map</a>`:''}</div></div>`+below}).join('')||'<p class="dim" style="padding:20px 0">Nothing here. Change the filter or search to see more.</p>';
  $('undo').disabled=!undo.length;
  if(fi&&$(fi)&&editing){$(fi).focus({preventScroll:true});$(fi).setSelectionRange(...fs)}}
 /* ---------- editing text ---------- */
@@ -381,7 +565,7 @@ function use(r){run=r.id;S=clean(r.data);view=S.cur;undo=[];$('body').hidden=fal
 function ask(){$('new').hidden=false;$('cancel').hidden=!runs.length;$('rname').value='Completionist run '+(runs.length+1);$('rname').focus()}
 
 async function appStart(){
- $('app').hidden=false;let wanted;
+ $('app').hidden=false;let wanted;if(!MAPS)getMaps().then(()=>{if(MAPS){$('tomap').hidden=false;if(run)draw()}});
  try{runs=must(await db.from('er_runs').select('id,data').order('updated_at',{ascending:false}));
   const st=must(await db.from('er_state').select('data').eq('id','current').maybeSingle());wanted=st&&st.data.run;await loadEdits();size=okSize(st&&st.data.size);$('size').value=size;$('sizeout').textContent=size+'%';
  }catch(e){console.error(e);say('Could not reach your saved runs. Trying again.',1);setTimeout(appStart,5000);return}
@@ -416,6 +600,6 @@ $('new').onsubmit=async e=>{e.preventDefault();const b=e.submitter;if(b)b.disabl
 addEventListener('beforeunload',e=>{if(dirty)e.preventDefault()});
 
 rebuild();
-try{db=supabase.createClient(URL_,KEY_);OBS?obsStart():appStart()}
+try{db=supabase.createClient(URL_,KEY_);OBS?obsStart():MAPMODE?mapStart():appStart()}
 catch(e){console.error(e);if(OBS)setTimeout(()=>location.reload(),5000);else{$('app').hidden=false;say('The page could not start. Refresh to try again.',1)}}
 }</script></body></html>

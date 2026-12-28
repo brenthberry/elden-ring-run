@@ -430,7 +430,7 @@ async function mapStart(){
  big.on('click',e=>{if(sel==null)return;const n=R(e.latlng);
   if(!tool){if(pt!=null){pt=null;draw()}return}
   if(tool=='pin'){tool='';change(sel,d=>Object.assign(d,n));return}
-  const t=tool;pt=t=='path'?null:(pins[sel].pts||[]).length;if(t!='path')tool='path';change(sel,d=>(d.pts=d.pts||[]).push(t=='path'?n:{...n,t}));if(t!='path')$('lab')?.focus()});
+  const t=tool;pt=t=='path'?null:(pins[sel]?.pts||[]).length;if(t!='path')tool='path';change(sel,d=>(d.pts=d.pts||[]).push(t=='path'?n:{...n,t}));if(t!='path')$('lab')?.focus()});
  $('tabs').onclick=e=>{const m=e.target.dataset.m;if(m){fit(m);draw()}};
  $('mlist').onclick=e=>{const b=e.target.closest('[data-i]');if(b)choose(all.find(x=>x[0]==b.dataset.i)[0])};
  $('marea').onchange=e=>{ar=+e.target.value;$('mq').value='';draw()};$('mq').oninput=draw;$('prevon').onchange=()=>{$('prev').classList.toggle('off',!$('prevon').checked);draw()};

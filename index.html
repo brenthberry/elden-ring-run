@@ -57,7 +57,7 @@ body.obs{background:transparent!important;overflow:hidden;--u:1vw}
 <header><h1>Elden Ring run checklist</h1><p id="save" class="dim" role="status">Loading your run</p></header>
 <form id="new" class="row" hidden style="margin-bottom:18px"><label for="rname">Name this run</label><input type="text" id="rname" maxlength="60" style="flex:1 1 220px"><button class="go">Start this run</button><button type="button" id="cancel">Cancel</button></form>
 <div id="body" hidden>
-<div class="top"><div class="now"><div id="now"></div><div class="row"><select id="runs" aria-label="Run"></select><button id="fresh">Start a new run</button></div></div><div class="stage" id="mini" aria-label="What the video overlay shows"></div></div>
+<div class="top"><div class="now"><div id="now"></div><div class="row"><select id="runs" aria-label="Run"></select><button id="fresh">Start a new run</button></div><div class="row"><label for="size">Overlay size</label><input type="range" id="size" min="40" max="100" step="5" value="70" style="flex:0 1 220px;min-height:44px;accent-color:var(--acc)"><output id="sizeout" for="size">70%</output></div></div><div class="stage" id="mini" aria-label="What the video overlay shows"></div></div>
 <div class="tools row"><input id="q" type="search" placeholder="Find an item, boss or place" aria-label="Find an item, boss or place">
 <select id="show" aria-label="Which items to show"><option value="all">Everything</option><option value="left">Still to get</option><option value="miss">Missed so far</option></select><button id="undo">Undo</button></div>
 <div class="list"><nav id="nav" aria-label="Run areas"></nav><section><select id="pick" aria-label="Run area"></select><div class="head" id="head"></div><div id="items"></div></section></div>
@@ -233,6 +233,7 @@ const by={},all=[];D.forEach(s=>s.i.forEach(x=>{by[x[0]]=x;all.push(x)}));
 const blank=()=>({done:{},skip:{},cur:0,last:0});
 const nm=x=>{const m=x[1].match(/^(.*\S)\s*\(([^()]*)\)$/);return m&&isNaN(m[2])?[m[1],m[2]]:[x[1],'']};
 const place=x=>nm(x)[1]||x[3];
+let size=70;const okSize=n=>n>=40&&n<=100?+n:70;
 let db,S=blank(),run=null,runs=[],view=0,undo=[];
 const open=x=>!S.done[x[0]]&&!S.skip[x[0]],nDone=s=>s.i.filter(x=>S.done[x[0]]).length;
 const next=n=>{const o=[];for(let i=S.cur;i<D.length&&o.length<n;i++)for(const x of D[i].i)if(open(x)&&o.length<n)o.push(x);return o};
@@ -250,6 +251,7 @@ async function obsStart(){
  let html='',last=null,seq=0;
  const pull=async()=>{const n=++seq;try{
   const st=must(await db.from('er_state').select('data').eq('id','current').maybeSingle());
+  document.body.style.setProperty('--u',okSize(st&&st.data.size)/100+'vw');
   const id=st&&st.data.run;if(!id){if(n==seq)$('obs').innerHTML=html='';return}
   const r=must(await db.from('er_runs').select('data').eq('id',id).maybeSingle());
   if(n!=seq||!r)return;S=clean(r.data);
@@ -272,7 +274,7 @@ async function push(){
  }catch(e){console.error(e);say('Not saved yet. Trying again. Your ticks are safe on this device.',1);clearTimeout(timer);timer=setTimeout(push,4000);busy=false;return}
  busy=false;if(dirty)push()}
 const flush=async()=>{clearTimeout(timer);for(let i=0;i<40&&dirty;i++){await push();if(dirty)await new Promise(r=>setTimeout(r,150))}return !dirty};
-async function point(id){must(await db.from('er_state').upsert({id:'current',data:{run:id},updated_at:new Date().toISOString()}))}
+async function point(id){must(await db.from('er_state').upsert({id:'current',data:{run:id,size},updated_at:new Date().toISOString()}))}
 
 /* ---------- checklist ---------- */
 function draw(){
@@ -301,7 +303,7 @@ function ask(){$('new').hidden=false;$('cancel').hidden=!runs.length;$('rname').
 async function appStart(){
  $('app').hidden=false;let wanted;
  try{runs=must(await db.from('er_runs').select('id,data').order('updated_at',{ascending:false}));
-  const st=must(await db.from('er_state').select('data').eq('id','current').maybeSingle());wanted=st&&st.data.run;
+  const st=must(await db.from('er_state').select('data').eq('id','current').maybeSingle());wanted=st&&st.data.run;size=okSize(st&&st.data.size);$('size').value=size;$('sizeout').textContent=size+'%';
  }catch(e){console.error(e);say('Could not reach your saved runs. Trying again.',1);setTimeout(appStart,5000);return}
  let u=null;try{u=JSON.parse(localStorage.getItem('er-unsaved'))}catch(e){}
  const back=u&&runs.find(r=>r.id==u.run);
@@ -323,6 +325,8 @@ $('undo').onclick=()=>{if(!undo.length)return;[S,view]=JSON.parse(undo.pop());sa
 $('fresh').onclick=ask;$('cancel').onclick=()=>{$('new').hidden=true};
 $('runs').onchange=async e=>{const id=e.target.value;if(!await flush()){draw();return}
  try{await point(id);use(runs.find(r=>r.id==id))}catch(x){console.error(x);say('Could not switch runs. Try again.',1);draw()}};
+$('size').oninput=()=>{$('sizeout').textContent=$('size').value+'%'};
+$('size').onchange=async()=>{size=okSize($('size').value);if(!run)return;try{await point(run);if(!dirty)say('All changes saved')}catch(e){console.error(e);say('Overlay size not saved. Move the slider to try again.',1)}};
 $('new').onsubmit=async e=>{e.preventDefault();const b=e.submitter;if(b)b.disabled=true;
  try{if(!await flush())throw Error('unsaved ticks');
   const r={id:'r'+Date.now(),data:{name:$('rname').value.trim()||'Run',created:Date.now(),...blank(),by:ME}};

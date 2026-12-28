@@ -79,6 +79,10 @@ body.obs{background:transparent!important;overflow:hidden;--u:1vw}
 #prev.off #mm{display:none}#maped.pick .leaflet-container{cursor:crosshair}
 #setup{max-width:760px;margin:auto;padding:40px 20px;display:grid;gap:18px}#setup .card{border:1px solid var(--line);padding:16px;display:grid;gap:10px}
 @media(max-width:900px){#maped{grid-template-columns:minmax(0,1fr);grid-template-rows:55vh auto;height:auto}#mwrap{order:-1}#prev{display:none}}
+.it:has(.grip){grid-template-columns:22px minmax(0,1fr) auto}
+.it .mv{min-width:38px;text-decoration:none!important;padding:8px 6px!important;font-size:18px;line-height:1}.it .mv:disabled{opacity:.3}
+.grip{flex:none;align-self:stretch;width:18px;margin-right:4px;cursor:grab;opacity:.45;background:radial-gradient(circle,var(--dim) 1.6px,transparent 2px) 0 50%/8px 8px repeat;background-clip:content-box;padding:12px 1px}.grip:hover{opacity:1}.grip[draggable=false]{visibility:hidden}
+.it.above{box-shadow:inset 0 3px var(--acc)}.it.below{box-shadow:inset 0 -3px var(--acc)}
 </style></head><body>
 <div id="obs" hidden></div>
 <div id="maped" hidden><aside id="side"><div class="row" style="justify-content:space-between"><h1>Route map</h1><a href="./" style="color:var(--acc)">Checklist</a></div><p id="msave" class="dim" role="status">Loading</p>
@@ -262,31 +266,39 @@ const BASE=[
 const URL_='https://cmlrzgdbyckslkkcxuvk.supabase.co',KEY_='sb_publishable_4Yuz5PjTXJ7WIHMhX9JJJA_rsk_l17f';
 const $=i=>document.getElementById(i),E=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const OBS=/overlay/.test(location.search+location.hash),ME=Math.random().toString(36).slice(2);
-let D=[],by={},all=[],gone=[],where={};
+let D=[],by={},all=[],gone=[],where={},aw={},home={}; // where: item to area. aw: area key to area. home: item to the area it came from.
 const blank=()=>({done:{},skip:{},cur:0,last:0});
 // Brackets at the end of a name that are not a place.
 const NOTPLACE=/^(Sweep|\+\d+|Ash of War|Wolf|Headwear|Can be removed.*|Corpse|Elder|Lion|Lord|Light|Torch|Shield)$/;
 const nm=x=>{const m=x[1].match(/^(.*\S)\s*\(([^()]*)\)$/);return m&&isNaN(m[2])&&!NOTPLACE.test(m[2])?[m[1],m[2]]:[x[1],'']};
 // Brent's edits, by item id (or area-<first item id>). An empty edit means the original text.
-const edits={};let seen='',fresh=true;
+const edits={},held=new Set(),evr={};let seen='',fresh=true; // held: moves not saved yet. evr: when each saved edit was last seen, so a slow reply can't undo a newer one.
 const ed=x=>{const e=edits[x[0]];return e&&e.n?e:null};
 const name=x=>ed(x)?ed(x).n:nm(x)[0],place=x=>ed(x)?ed(x).p||'':nm(x)[1]||x[3];
 const sub=x=>{const e=ed(x);if(e)return[e.p,e.d].filter(Boolean).join('. ');const p=nm(x)[1];return[p&&!x[3].includes(p)?p:'',x[3],x[2]].filter(Boolean).join('. ')};
 const akey=s=>'area-'+s.first,area=s=>(edits[akey(s)]||{}).n||s.s;
-const take=r=>{if(/^map-n?\d+$/.test(r.id))return takeMap(r);if(/^(area-)?n?\d+$/.test(r.id)&&JSON.stringify(edits[r.id])!=JSON.stringify(r.data||{})){edits[r.id]=r.data||{};fresh=true}};
+const take=r=>{if(/^map-n?\d+$/.test(r.id))return takeMap(r);const t=Date.parse(r.updated_at);if(t){if(held.has(r.id)||t<(evr[r.id]||0))return;evr[r.id]=t}if(/^(area-)?n?\d+$/.test(r.id)&&JSON.stringify(edits[r.id])!=JSON.stringify(r.data||{})){edits[r.id]=r.data||{};fresh=true}};
 // Build the areas from the original list plus Brent's added items (after), new areas (brk) and removed items (x).
+// An area's o is its own item order, after Brent moved something in or out of it.
 function rebuild(){
  if(!fresh)return false;fresh=false;const at=S.at,va=D[view]&&D[view].first;
  const kids={};for(const id in edits){const e=edits[id];if(e.after!=null)(kids[e.after]=kids[e.after]||[]).push(id)}
  for(const k in kids)kids[k].sort((a,b)=>b.slice(1)-a.slice(1));
- const L=[];by={};all=[];gone=[];where={};
+ const L=[];by={};all=[];gone=[];where={};aw={};home={};
  const put=(x,name)=>{const id=x[0],e=edits[id]||{},brk=(edits['area-'+id]||{}).brk;by[id]=x;
   if(name||brk||!L.length)L.push({s:name||'New area',first:id,brk:!name&&!!brk,i:[],ids:[]});
-  const a=L[L.length-1];a.ids.push(id);if(e.x)gone.push(x);else{a.i.push(x);all.push(x)}
+  const a=L[L.length-1];a.ids.push(id);a.tail=id;home[id]=a.first;
   (kids[id]||[]).forEach(k=>put([k,edits[k].n,'','','']))};
  BASE.forEach(s=>s.i.forEach((x,i)=>put(x,i?null:s.s)));
- D=L.filter(a=>a.i.length);let n=0;L.forEach(a=>{a.ids.forEach(id=>where[id]=Math.min(n,D.length-1));if(a.i.length)n++});
- if(run){S.cur=where[at]??0;view=where[va]??S.cur}return true}
+ const own={};L.forEach((a,i)=>{const o=(edits[akey(a)]||{}).o;if(Array.isArray(o)){a.o=o;o.forEach(id=>{if(by[id])own[id]=i})}});
+ if(L.some(a=>a.o)){const N=L.map((a,i)=>a.o?[...new Set(a.o.map(String))].filter(id=>own[id]===i):[]),at={};N.forEach((l,i)=>l.forEach(id=>at[id]=i));
+  L.forEach((a,i)=>a.ids.forEach(q=>{const id=String(q),af=(edits[id]||{}).after,to=af!=null&&at[af];if(own[id]!=null)return;
+   if(af==null||to==null||to===false){N[i].push(id);at[id]=i;return}
+   const l=N[to];let k=l.indexOf(String(af))+1;while(k<l.length&&own[l[k]]==null&&(edits[l[k]]||{}).after!=null)k++;l.splice(k,0,id);at[id]=to}));
+  L.forEach((a,i)=>a.ids=N[i].map(id=>by[id][0]))}
+ L.forEach(a=>a.ids.forEach(id=>{const x=by[id];if((edits[id]||{}).x)gone.push(x);else{a.i.push(x);all.push(x)}}));
+ D=L.filter(a=>a.i.length);let n=0;L.forEach(a=>{aw[a.first]=Math.min(n,D.length-1);a.ids.forEach(id=>where[id]=Math.min(n,D.length-1));if(a.i.length)n++});
+ if(run){S.cur=aw[at]??where[at]??0;view=aw[va]??where[va]??S.cur}return true}
 async function loadEdits(){ // true when something changed. Looks back a minute so no edit slips through.
  const since=seen&&new Date(Date.parse(seen)-60000).toISOString();let top=seen;
  for(let from=0;;from+=1000){let q=db.from('er_items').select('id,data,updated_at').order('id').range(from,from+999);if(since)q=q.gte('updated_at',since);
@@ -297,7 +309,7 @@ let db,S=blank(),run=null,runs=[],view=0,undo=[];
 const open=x=>!S.done[x[0]]&&!S.skip[x[0]],nDone=s=>s.i.filter(x=>S.done[x[0]]).length;
 const next=n=>{const o=[];for(let i=S.cur;i<D.length&&o.length<n;i++)for(const x of D[i].i)if(open(x)&&o.length<n)o.push(x);return o};
 // A run remembers its area by that area's first item (at), so added areas don't shift it.
-const clean=d=>{const s={...blank(),...d},b=BASE[s.cur]||BASE[0];s.cur=where[s.at]??where[b.i[0][0]]??0;s.at=D[s.cur].first;return s};
+const clean=d=>{const s={...blank(),...d},b=BASE[s.cur]||BASE[0];s.cur=aw[s.at]??where[s.at]??aw[b.i[0][0]]??0;s.at=D[s.cur].first;return s};
 const must=r=>{if(r.error)throw r.error;return r.data};
 
 const ending=()=>all.every(x=>S.done[x[0]])?'Run complete':'Missed items left';
@@ -408,7 +420,7 @@ async function mapStart(){
    // While drawing towards a pin, the last stretch is only a thin guide, so the path visibly grows from the newest dot.
    const n=g.length,loose=tool=='path'&&n>1&&g[n-1].i==null&&g[n-2].i>=0;trail(loose?g.slice(0,-1):g,lay);
    if(loose)L.polyline([P(g[n-2]),P(g[n-1])],{color:'#fff',weight:2,opacity:.75,dashArray:'4 8',interactive:false}).addTo(lay);
-   for(let i=1;i<g.length;i++)L.polyline([P(g[i-1]),P(g[i])],{weight:18,opacity:0}).on('click',e=>{L.DomEvent.stop(e);if(tool=='pin')return;const at=g[i].i==null?(pins[sel].pts||[]).length:g[i].i;change(sel,d=>(d.pts=d.pts||[]).splice(at,0,R(e.latlng)))}).addTo(lay);
+   for(let i=1;i<g.length;i++)L.polyline([P(g[i-1]),P(g[i])],{weight:18,opacity:0}).on('click',e=>{if(tool)return;L.DomEvent.stop(e);const at=g[i].i==null?(pins[sel].pts||[]).length:g[i].i;change(sel,d=>(d.pts=d.pts||[]).splice(at,0,R(e.latlng)))}).addTo(lay);
    g.forEach(o=>{if(o.i===-1)return;const end=o.i==null;
     const mk=L.marker(P(o),{draggable:true,icon:end?gem('now '+(by[sel][4]=='b'?'boss':''),20):o.t?way(o.t,32,pt==o.i?'sel':''):icon(`<i class="tick ${pt==o.i?'sel':''}" style="width:14px;height:14px"></i>`,14),zIndexOffset:end?900:500}).addTo(lay);
     mk.on('dragend',()=>{const n=R(mk.getLatLng());change(sel,d=>Object.assign(end?d:d.pts[o.i],n))});
@@ -417,8 +429,8 @@ async function mapStart(){
  function panel(){
   if(sel==null||!by[sel]){$('sel').innerHTML='<p class="dim">Choose an item below, then click the map where it is.</p>';return}
   const p=pins[sel],pn=pinned(sel),pts=p&&p.pts||[],x=by[sel],o=pt!=null&&pts[pt],T=(k,l)=>`<button data-t="${k}" aria-pressed="${tool==k}">${l}</button>`;
-  const help={'':'Drag the pin or any dot to move it. Click the line to add a dot in between.',pin:pn?'Click the map to move this item’s pin.':'Click the map where this item is.',
-   path:pn?'Each click adds a dot after the newest one. The thin white line shows where the path will join the pin.':'Click along the walk. Each click adds a dot after the newest one. When you reach the item, press End path here.',
+  const help={'':pn||pts.length?'Drag the pin or any dot to move it. Click the line to add a dot in between.':'Choose Place pin or Draw path to start.',pin:pn?'Click the map to move this item’s pin.':'Click the map where this item is.',
+   path:pn?'Each click adds a dot after the newest one. The thin white line shows where the path will join the pin. Press Draw path again when you’re done.':'Click along the walk. Each click adds a dot after the newest one. When you reach the item, press End path here.',
    warp:'Click the Site of Grace you warp to. The line starts again from there.'}[tool]??'Click where the way between maps is, then switch maps and carry on from the other end.';
   $('sel').innerHTML=`<h2 style="font-size:23px">${E(name(x))}</h2>${sub(x)?`<p class="dim">${E(sub(x))}</p>`:''}
   <div id="tools" class="row" style="margin:10px 0;gap:6px">${T('pin',pn?'Move pin':'Place pin')+T('path','Draw path')+Object.keys(WAYS).map(k=>T(k,WAYS[k])).join('')}</div><p>${help}</p>
@@ -430,25 +442,27 @@ async function mapStart(){
  big.on('click',e=>{if(sel==null)return;const n=R(e.latlng);
   if(!tool){if(pt!=null){pt=null;draw()}return}
   if(tool=='pin'){tool='';change(sel,d=>Object.assign(d,n));return}
-  const t=tool;pt=t=='path'?null:(pins[sel]?.pts||[]).length;if(t!='path')tool='path';change(sel,d=>(d.pts=d.pts||[]).push(t=='path'?n:{...n,t}));if(t!='path')$('lab')?.focus()});
+  const t=tool,l=((pins[sel]||{}).pts||[]).slice(-1)[0];if(t=='path'&&l&&l.m==n.m&&big.latLngToContainerPoint(P(l)).distanceTo(e.containerPoint)<4)return;pt=t=='path'?null:(pins[sel]?.pts||[]).length;if(t!='path')tool='path';change(sel,d=>(d.pts=d.pts||[]).push(t=='path'?n:{...n,t}));if(t!='path')$('lab')?.focus()});
  $('tabs').onclick=e=>{const m=e.target.dataset.m;if(m){fit(m);draw()}};
  $('mlist').onclick=e=>{const b=e.target.closest('[data-i]');if(b)choose(all.find(x=>x[0]==b.dataset.i)[0])};
  $('marea').onchange=e=>{ar=+e.target.value;$('mq').value='';draw()};$('mq').oninput=draw;$('prevon').onchange=()=>{$('prev').classList.toggle('off',!$('prevon').checked);draw()};
- $('sel').onclick=e=>{const t=e.target.dataset.t,a=e.target.dataset.a;if(t){tool=t;pt=null;draw()}
+ $('sel').onclick=e=>{const t=e.target.dataset.t,a=e.target.dataset.a;if(t){tool=tool==t?'':t;pt=null;draw()}
   if(a=='del')drop();if(a=='undo')back();if(a=='clear'){pt=null;change(sel,d=>{delete d.pts})}
   if(a=='unpin'){pt=null;tool='pin';change(sel,d=>{for(const k of['m','x','y','z'])delete d[k]})}
   if(a=='end')end();
   if(a=='same'){const b=before(sel);tool='';change(sel,d=>Object.assign(d,{m:b.m,x:b.x,y:b.y}));see();draw()}
   if(a=='zoom')change(sel,d=>{if(d.z==null){d.z=Math.round(big.getZoom()*100)/100}else delete d.z});
   if(a=='next'||a=='on'){const i=all.findIndex(x=>x[0]==sel);if(all[i+1]){$('mq').value='';choose(all[i+1][0],a=='on'&&!pinned(all[i+1][0])?'path':'')}}};
- $('sel').onchange=e=>{if(e.target.id=='lab'&&pt!=null){const v=e.target.value.trim();change(sel,d=>{if(v)d.pts[pt].l=v;else delete d.pts[pt].l})}};
+ let labAt=null;$('sel').addEventListener('focusin',e=>{if(e.target.id=='lab')labAt=[sel,JSON.stringify(pins[sel]||{})]});
+ $('sel').oninput=e=>{const q=e.target.id=='lab'&&pins[sel]&&(pins[sel].pts||[])[pt];if(!q)return;if(labAt){undo.push(labAt);labAt=null}
+  const v=e.target.value.trim(),d=JSON.parse(JSON.stringify(pins[sel]));if(v)d.pts[pt].l=v;else delete d.pts[pt].l;pins[sel]=d;waiting.add(String(sel));keep();say('Saving');clearTimeout(timer);timer=setTimeout(push,400);mini.show($('prevon').checked&&pinned(sel)?sel:null)};
  addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&e.target.type!='checkbox'){if(e.key=='Enter')e.target.blur();return}
-  if(e.key=='Enter'&&e.target.tagName!='BUTTON'&&$('sel').querySelector('[data-a=end]')){e.preventDefault();end()}
+  if(e.key=='Enter'&&!/BUTTON|A/.test(e.target.tagName)&&$('sel').querySelector('[data-a=end]')){e.preventDefault();end()}
   if((e.key=='Delete'||e.key=='Backspace')&&pt!=null){e.preventDefault();drop()}if(e.key=='z'&&(e.ctrlKey||e.metaKey)){e.preventDefault();back()}});
  addEventListener('beforeunload',e=>{if(waiting.size)e.preventDefault()});
  fit(Object.keys(MAPS)[0]);say('All changes saved');
  const want=new URLSearchParams(location.search).get('map'),f=all.find(x=>x[0]==want)||next(1)[0]||all[0];choose(f[0]);if(waiting.size)push();
- db.channel('er-map').on('postgres_changes',{event:'*',schema:'public',table:'er_items'},async()=>{try{if(await loadEdits()&&!document.activeElement.matches('#lab')){if(!by[sel])sel=null;ar=Math.min(ar,D.length-1);draw()}}catch(e){console.error(e)}}).subscribe()}
+ db.channel('er-map').on('postgres_changes',{event:'*',schema:'public',table:'er_items'},async()=>{try{if(await loadEdits()&&!document.activeElement.matches('#lab')){if(!by[sel]){sel=null;pt=null}else if(pt!=null&&!((pins[sel]||{}).pts||[])[pt])pt=null;ar=Math.min(ar,D.length-1);draw()}}catch(e){console.error(e)}}).subscribe()}
 
 // First-time setup: cuts big map pictures into the pieces the site needs, on this computer.
 function setup(){
@@ -521,31 +535,57 @@ function draw(){
  `<h2>${E(area(D[view]))}</h2><div class="row"><button id="rename">Rename area</button><button id="additem">Add item</button><button id="addarea">Add area</button>${view==S.cur?(view<D.length-1?'<button class="go" id="move">Move on to next area</button>':''):'<button class="go" id="here">I’m here now</button>'}</div>${[akey(D[view]),'new:'+endOf(view)].includes(editing)?form():''}`;
  $('items').innerHTML=L.slice(0,150).map(x=>{const below=editing=='add:'+x[0]?form():'';if(editing==x[0]||editing=='split:'+x[0])return form();
  if(f=='gone')return `<div class="it"><div style="padding:10px 0"><b>${E(name(x))}</b><small>${E(sub(x))}</small></div><div class="acts"><button data-back="${x[0]}">Put back</button></div></div>`;const on=!!S.done[x[0]],sk=S.skip[x[0]]&&!on,t=sub(x);
- return `<div class="it ${on?'on':''} ${x[4]=='b'?'boss':''}"><label><input type="checkbox" id="i${x[0]}" data-r="${x[0]}" ${on?'checked':''}><span><b>${E(name(x))}</b>${t?`<small>${E(t)}</small>`:''}</span></label><div class="acts">${on?'':`<button data-s="${x[0]}">${sk?'Missed, put back':'Skip for now'}</button>`}<button data-e="${x[0]}" aria-label="Edit ${E(name(x))}">Edit</button>${MAPS?`<a href="?map=${x[0]}" target="er-map" style="color:var(--dim);font-size:15px;padding:10px 8px" aria-label="Map for ${E(name(x))}">Map</a>`:''}</div></div>`+below}).join('')||'<p class="dim" style="padding:20px 0">Nothing here. Change the filter or search to see more.</p>';
+ const can=!wide&&f=='all',V=D[view],k=can?V.i.indexOf(x):0,one=V.i.length<2;
+  return `<div class="it ${on?'on':''} ${x[4]=='b'?'boss':''}" data-id="${x[0]}">${can?`<span class="grip" draggable="${V.i.length>1}" data-g="${x[0]}" title="Drag to move" aria-hidden="true"></span>`:''}<label><input type="checkbox" id="i${x[0]}" data-r="${x[0]}" ${on?'checked':''}><span><b>${E(name(x))}</b>${t?`<small>${E(t)}</small>`:''}</span></label><div class="acts">${on?'':`<button data-s="${x[0]}">${sk?'Missed, put back':'Skip for now'}</button>`}${can?`<button class="mv" data-mv="-1:${x[0]}" aria-label="Move ${E(name(x))} up" title="${k||!view?'Move up':'Move to the area above'}" ${(k==0&&(one||!view))?'disabled':''}>↑</button><button class="mv" data-mv="1:${x[0]}" aria-label="Move ${E(name(x))} down" title="${k<V.i.length-1||view==D.length-1?'Move down':'Move to the area below'}" ${(k==V.i.length-1&&(one||view==D.length-1))?'disabled':''}>↓</button>`:''}<button data-e="${x[0]}" aria-label="Edit ${E(name(x))}">Edit</button>${MAPS?`<a href="?map=${x[0]}" target="er-map" style="color:var(--dim);font-size:15px;padding:10px 8px" aria-label="Map for ${E(name(x))}">Map</a>`:''}</div></div>`+below}).join('')||'<p class="dim" style="padding:20px 0">Nothing here. Change the filter or search to see more.</p>';
  $('undo').disabled=!undo.length;
  if(fi&&$(fi)&&editing){$(fi).focus({preventScroll:true});$(fi).setSelectionRange(...fs)}}
 /* ---------- editing text ---------- */
 // editing is an item id, area-<id> (rename), add:<id> (new item below), split:<id> (new area starting here) or new:<id> (new area after).
 let editing=null,draft=null,saving=false;
-const endOf=v=>D[v].ids[D[v].ids.length-1];
+const endOf=v=>D[v].tail;
 function form(){
  const [m,id]=editing.includes?.(':')?editing.split(':'):[String(editing).startsWith('area-')?'area':'item',String(editing)],e=edits[id]||{};
  const inp=(k,l,n=140)=>`<label>${l}<input type="text" name="${k}" id="ed${k}" maxlength="${n}" value="${E(draft[k]||'')}"></label>`;
  const item=inp('n',m=='new'?'First item in it':'Name')+inp('p','Place, shown under the name in the video')+`<label>Details, shown only on this page<textarea name="d" id="edd" rows="2" maxlength="600">${E(draft.d||'')}</textarea></label>`;
  const x=(k,l)=>`<button type="button" data-x="${k}">${l}</button>`;
  return `<form class="ed" style="width:100%">${m=='item'||m=='add'?item:inp('a',m=='area'?'Area name':'New area name')+(m=='new'?item:'')}<div class="row"><button class="go">${{item:'Save changes',area:'Save changes',add:'Add item',split:'Start area here',new:'Add area'}[m]}</button>${x('cancel','Cancel')}${
- m=='item'?x('add','Add item below')+(D[where[id]].first==id?'':x('split','Start new area here'))+(e.n&&e.after==null?x('restore','Restore original text'):'')+x('remove','Remove item'):''}${
+ m=='item'?x('add','Add item below')+(aw[id]!=null||home[id]!=D[where[id]].first||D[where[id]].i[0][0]==id?'':x('split','Start new area here'))+(e.n&&e.after==null?x('restore','Restore original text'):'')+x('remove','Remove item'):''}${
  m=='area'?(e.brk?x('merge','Merge into area above'):e.n?x('restore','Restore original text'):''):''}</div></form>`}
 function edit(id,d){editing=id;draft=d;draw();const q=()=>$('body').querySelector('.ed input');
  if(!q()){$('q').value='';$('show').value='all';view=where[String(id).split(':').pop()]??view;draw()} // a filter was hiding the row
  const f=q();if(f){f.focus();f.select()}}
+// Rows for splitting or merging areas whose order Brent has changed: each side keeps the order on screen.
+const splitRows=(id,n)=>{const a=D[where[id]],k=a.ids.findIndex(q=>q==id);return a.o?[['area-'+id,{n,brk:1,o:a.ids.slice(k)}],[akey(a),{...edits[akey(a)],o:a.ids.slice(0,k)}]]:[['area-'+id,{n,brk:1}]]};
+const mergeRows=id=>{const v=aw[id.slice(5)],a=D[v],u=D[v-1];return u&&(a.o||u.o)?[[id,{}],[akey(u),{...edits[akey(u)],o:[...u.ids,...a.ids]}]]:[[id,{}]]};
+/* ---------- moving items ---------- */
+let mbusy=false,mtimer;
+const mpush=async()=>{if(mbusy||!held.size)return;mbusy=true;const rows=[...held].map(id=>({id,data:edits[id]}));
+ try{const got=must(await db.from('er_items').upsert(rows).select('id,updated_at'));got.forEach(g=>evr[g.id]=Date.parse(g.updated_at));rows.forEach(q=>{if(edits[q.id]==q.data)held.delete(q.id)});mbusy=false;if(held.size)mpush();else say(dirty?'Saving':'All changes saved')}
+ catch(e){console.error(e);mbusy=false;say('Move not saved yet. Trying again. Keep this page open.',1);clearTimeout(mtimer);mtimer=setTimeout(mpush,4000)}};
+// Put an item before (or after) another one, in whatever area that one is.
+function moveTo(id,other,after){
+ const a=D[where[id]],b=D[where[other]];if(!a||!b||id==other||saving||(a!=b&&a.i.length<2))return;
+ const A=a.ids.filter(q=>q!=id),B=a==b?A:[...b.ids],me=by[id][0];B.splice(B.findIndex(q=>q==other)+(after?1:0),0,me);
+ for(const[z,o]of a==b?[[a,A]]:[[a,A],[b,B]]){const k=akey(z);edits[k]={...edits[k],o};held.add(k)}
+ fresh=true;rebuild();const c=S.cur;roll();view=where[id];if(S.cur!=c||S.at!=D[S.cur].first)save();draw();navTo();say('Saving');clearTimeout(mtimer);mtimer=setTimeout(mpush,300)}
+function step(id,d){const v=where[id],l=D[v].i,k=l.findIndex(x=>x[0]==id),n=l[k+d];
+ if(n)moveTo(id,n[0],d>0);else if(D[v+d]&&l.length>1){const m=D[v+d].i;moveTo(id,d>0?m[0][0]:m[m.length-1][0],d<0)}else return;
+ const b=$('items').querySelector(`[data-mv="${d}:${id}"]`);if(b&&!b.disabled)b.focus({preventScroll:true});$('i'+id)?.closest('.it').scrollIntoView({block:'nearest'})}
+$('items').addEventListener('click',e=>{const m=e.target.dataset.mv;if(m){const[d,id]=m.split(':');step(id,+d)}});
+let drag=null;const mark=(x,c)=>{$('items').querySelectorAll('.above,.below').forEach(q=>q.classList.remove('above','below'));if(x)x.classList.add(c)};
+const over=e=>{const x=drag!=null&&e.target.closest('.it[data-id]');if(!x)return null;const r=x.getBoundingClientRect();return[x,e.clientY>r.top+r.height/2]};
+$('items').addEventListener('dragstart',e=>{const g=e.target.closest?.('.grip');if(!g)return;drag=g.dataset.g;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',name(by[drag]));e.dataTransfer.setDragImage(g.closest('.it'),20,20)});
+$('items').addEventListener('dragover',e=>{const o=over(e);if(o){e.preventDefault();mark(o[0],o[1]?'below':'above')}});
+$('items').addEventListener('drop',e=>{const o=over(e);if(o){e.preventDefault();const id=drag;drag=null;mark();moveTo(id,o[0].dataset.id,o[1])}});
+$('items').addEventListener('dragend',()=>{drag=null;mark()});
+addEventListener('beforeunload',e=>{if(held.size)e.preventDefault()});
 const closeEdit=()=>{editing=draft=null;draw()};
 async function saveRows(rows,then){
  if(saving)return;saving=true;const was=editing;rows=rows.map(([id,data])=>({id:String(id),data}));say('Saving');
- try{must(await db.from('er_items').upsert(rows));rows.forEach(take);const shape=rows.some(r=>r.data.brk||r.data.after!=null||r.data.x)||then;
+ try{must(await db.from('er_items').upsert(rows).select('id,data,updated_at')).forEach(take);const shape=rows.some(r=>r.data.brk||r.data.after!=null||r.data.x)||then;
   if(editing==was)editing=draft=null;rebuild();
   if(shape){undo=[];const c=S.cur,v=view;roll();view=v;if(S.cur!=c||S.at!=D[S.cur].first)save()}
-  if(then)view=where[then]??view;draw();navTo();say(dirty?'Saving':'All changes saved')}
+  if(then)view=(then[0]=='@'?aw[then.slice(1)]:where[then])??view;draw();navTo();say(dirty?'Saving':'All changes saved')}
  catch(e){console.error(e);say('Edit not saved. Check your connection and save again.',1)}
  finally{saving=false}}
 $('body').addEventListener('input',e=>{if(e.target.closest('.ed'))draft[e.target.name]=e.target.value});
@@ -556,13 +596,13 @@ $('body').addEventListener('submit',e=>{const f=e.target.closest('.ed');if(!f)re
  if(lack){say('Give it a name before saving.',1);if(e.submitter)e.submitter.disabled=false;$('ed'+lack).focus();return}
  const txt={n:t('n'),p:t('p'),d:t('d')},nid='n'+Date.now();
  const go=m=='item'?saveRows([[id,{...edits[id],...txt}]]):m=='area'?saveRows([[id,{...edits[id],n:t('a')}]]):
-  m=='add'?saveRows([[nid,{...txt,after:id}]]):m=='split'?saveRows([['area-'+id,{n:t('a'),brk:1}]],id):
-  saveRows([[nid,{...txt,after:id}],['area-'+nid,{n:t('a'),brk:1}]],nid);
+  m=='add'?saveRows([[nid,{...txt,after:id}]]):m=='split'?saveRows(splitRows(id,t('a')),'@'+id):
+  saveRows([[nid,{...txt,after:id}],['area-'+nid,{n:t('a'),brk:1,o:[nid]}]],'@'+nid);
  go.then(()=>{if(e.submitter)e.submitter.disabled=false})});
 $('body').addEventListener('click',e=>{const x=e.target.dataset.x,id=editing;
  if(x=='cancel')closeEdit();
- if(x=='restore')saveRows([[id,edits[id].x?{x:1}:{}]]);
- if(x=='merge')saveRows([[id,{}]],id.slice(5));
+ if(x=='restore')saveRows([[id,{...(edits[id].x&&{x:1}),...(edits[id].o&&{o:edits[id].o})}]]);
+ if(x=='merge')saveRows(mergeRows(id),D[aw[id.slice(5)]].i[0][0]+'');
  if(x=='remove')saveRows([[id,{...edits[id],x:1}]],D[view].ids.find(k=>k!=id));
  if(x=='add')edit('add:'+id,{});if(x=='split')edit('split:'+id,{});
  const back=e.target.dataset.back;if(back){const{x:_,...d}=edits[back];saveRows([[back,d]],back)}
@@ -598,7 +638,7 @@ $('items').onclick=e=>{const r=e.target.dataset.s;if(r)act(()=>{if(S.skip[r])del
 $('head').onclick=e=>{if(e.target.id=='move')act(()=>{D[S.cur].i.forEach(x=>{if(open(x))S.skip[x[0]]=1});S.cur++;roll();view=S.cur});
  if(e.target.id=='here')act(()=>{S.cur=view});if(/^(move|here)$/.test(e.target.id))navTo()};
 $('q').oninput=draw;$('show').onchange=draw;
-$('undo').onclick=()=>{if(!undo.length)return;const[o,v]=JSON.parse(undo.pop());S=clean(o);view=where[v]??S.cur;save();draw();navTo()};
+$('undo').onclick=()=>{if(!undo.length)return;const[o,v]=JSON.parse(undo.pop());S=clean(o);view=aw[v]??where[v]??S.cur;save();draw();navTo()};
 $('fresh').onclick=ask;$('cancel').onclick=()=>{$('new').hidden=true};
 $('runs').onchange=async e=>{const id=e.target.value;if(!await flush()){draw();return}
  try{await point(id);if(!await flush())throw Error('unsaved ticks');use(runs.find(r=>r.id==id))}catch(x){console.error(x);say('Could not switch runs. Try again.',1);draw()}};

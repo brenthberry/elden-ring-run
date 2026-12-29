@@ -99,6 +99,24 @@ body.obs{background:transparent!important;overflow:hidden;--u:1vw}
 .ov.bought .fresh{animation:popin .45s both}
 .glab.loc{color:#f0e3c8}.pop{animation:mapin .7s .5s both}@keyframes mapin{0%{opacity:0;scale:2.4}60%{opacity:1;scale:.9}}
 @media(prefers-reduced-motion:reduce){.ov.bought .fresh,.pop{animation:none}}
+/* Leveling plan */
+.modes{padding:16px 0 0}.modes button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--on)}
+#lvl{padding:18px 0}#lvrows{max-height:62vh;overflow-y:auto;border-top:1px solid var(--line);margin-top:12px;padding:0 10px}#lvrows .nx{box-shadow:inset 4px 0 var(--acc);padding-left:12px}
+#lvrows .acts{align-items:center;gap:6px;flex-wrap:nowrap}#lvrows .tot{min-width:58px;text-align:end;font-weight:700}#lvrows .tot.bad{color:#ffd0c2}#lvrows select{min-height:38px;padding:4px 8px}
+@media(max-width:640px){#lvrows .it{grid-template-columns:minmax(0,1fr)}}
+#ovl{transition:opacity .38s}#ovl.out{opacity:0}
+.ov.lvl li.now i{font-style:normal;font-weight:400;color:#9be8ff}.ov .note{color:#ffe9a8;line-height:1.25;margin-top:calc(.3*var(--u));display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+.ov .lvs{margin:calc(1.2*var(--u)) calc(3*var(--u)) 0 0}.ov .lvs>b{font-size:calc(2*var(--u));color:#9be8ff}
+.ov dl{display:grid;grid-template-columns:1fr 1fr;gap:calc(.25*var(--u)) calc(1.6*var(--u));margin:calc(.5*var(--u)) 0 0;font-size:calc(1.35*var(--u));font-weight:400;grid-auto-flow:column;grid-template-rows:repeat(4,auto)}
+.ov dl div{display:flex;justify-content:space-between;color:#cfe6f8}.ov dd{margin:0;font-weight:700;color:#fff}.ov dl .t{color:#ffe9a8}.ov dl .t dd{color:#ffe9a8}
+@media(prefers-reduced-motion:reduce){#lvrows .acts{align-items:center;gap:6px;flex-wrap:nowrap}#lvrows .tot{min-width:58px;text-align:end;font-weight:700}#lvrows .tot.bad{color:#ffd0c2}#lvrows select{min-height:38px;padding:4px 8px}
+@media(max-width:640px){#lvrows .it{grid-template-columns:minmax(0,1fr)}}
+#ovl{transition:none}}
+/* NPC quests */
+.ov .talk{color:#ffe9a8}.ov.qst li div,.ov .talk{text-wrap:balance}.ov.qst li{padding-bottom:calc(.6*var(--u))}
+.ov.qst .why{color:#eaf5ff;line-height:1.28;margin-top:calc(.3*var(--u))}.ov.qst li.now div{color:#ffe9a8}.ov.qst li.sm{font-size:calc(1.45*var(--u));font-weight:400;color:#cfe6f8}.ov.qst li.sm::after{scale:.6}
+.ov.qst li.fin::after{background:#7be0ff;border-color:#fff;box-shadow:0 0 calc(1*var(--u)) #7be0ff}.ov.got li.fin{animation:got 1.6s ease-out}.ov.got li.fin::after{animation:gem 1.6s ease-out}
+#qst{padding:18px 0}#qsteps{border-top:1px solid var(--line);margin-top:12px}#qsteps .nx{box-shadow:inset 4px 0 var(--acc);padding-left:12px}#qsteps .note{padding-left:40px}#qsteps .note b{font-size:17px;font-weight:400}#qsteps .warn .kind{color:#ffd0c2!important}
 </style></head><body>
 <div id="obs" hidden></div>
 <div id="maped" hidden><aside id="side"><div class="row" style="justify-content:space-between"><h1>Route map</h1><a href="./" style="color:var(--acc)">Checklist</a></div><p id="msave" class="dim" role="status">Loading</p>
@@ -111,6 +129,9 @@ body.obs{background:transparent!important;overflow:hidden;--u:1vw}
 <form id="new" class="row" hidden style="margin-bottom:18px"><label for="rname">Name this run</label><input type="text" id="rname" maxlength="60" style="flex:1 1 220px"><button class="go">Start this run</button><button type="button" id="cancel">Cancel</button></form>
 <div id="body" hidden>
 <div class="top"><div class="now"><div id="now"></div><div class="row"><select id="runs" aria-label="Run"></select><button id="fresh">Start a new run</button></div><div class="row"><label for="size">Overlay size</label><input type="range" id="size" min="40" max="100" step="5" value="70" style="flex:0 1 220px;min-height:44px;accent-color:var(--acc)"><output id="sizeout" for="size">70%</output></div></div><div class="stage" id="mini" aria-label="What the video overlay shows"></div></div>
+<div class="modes row"><span class="dim">Showing in the video</span><button data-mode="list">Checklist</button><button data-mode="level">Leveling</button><button data-mode="quest">NPC quest</button></div>
+<section id="qst" hidden></section>
+<section id="lvl" hidden></section>
 <div class="tools row"><input id="q" type="search" placeholder="Find an item, boss or place" aria-label="Find an item, boss or place">
 <select id="show" aria-label="Which items to show"><option value="all">Everything</option><option value="left">Still to get</option><option value="miss">Missed so far</option><option value="gone">Removed items</option></select><button id="undo">Undo</button></div>
 <div class="list"><nav id="nav" aria-label="Run areas"></nav><section><select id="pick" aria-label="Run area"></select><div class="head" id="head"></div><div id="items"></div></section></div>
@@ -287,10 +308,132 @@ const blank=()=>({done:{},skip:{},cur:0,last:0});
 // Brackets at the end of a name that are not a place.
 const NOTPLACE=/^(Sweep|\+\d+|Ash of War|Wolf|Headwear|Can be removed.*|Corpse|Elder|Lion|Lord|Light|Torch|Shield)$/;
 const nm=x=>{const m=x[1].match(/^(.*\S)\s*\(([^()]*)\)$/);return m&&isNaN(m[2])&&!NOTPLACE.test(m[2])?[m[1],m[2]]:[x[1],'']};
+// NPC quests: [name, steps]. A step is [item id, short label, why, note to check] for a visit in the run, or [do|miss|warn, label, text] for something that isn't an item:
+// do is shown to viewers between visits, miss (not in the run) and warn are shown only on this page. Visits marked keep in QKEEP keep their item's own name.
+const QUESTS=[["White-Faced Varré",[[8,"Points you to Stormveil","He greets new Tarnished, explains the guidance of grace and sends you toward Godrick."],[134,"Second chat at the First Step","","Your list has him here twice. I couldn't tell what this second visit is for."],
+["do","Get a Great Rune and see the Two Fingers","He moves to the Rose Church once you have a Great Rune and have spoken with Enia at the Roundtable."],[538,"Offers a place with the Lord of Blood","He asks you to invade three players, or you can defeat Magnus at Writheblood Ruins instead."],[1115,"Gives you the Lord of Blood's Favor","Report the invasions or Magnus. He hands you a cloth to soak in a maiden's blood."],
+["do","Soak the cloth in a maiden's blood","The dead maidens at the Church of Inhibition or the Chapel of Anticipation work and harm no other quest."],[1117,"Gives you the Pureblood Knight's Medal","Hand back the bloodied cloth. The medal takes you to Mohgwyn Palace."],[1626,"Invade and defeat him","His sign is past the Dynasty Mausoleum Midpoint. Varré's Bouquet is his drop."]]],
+["Ranni the Witch",[[16,"Renna gives you the Spirit Calling Bell","Ranni in disguise, at the Church of Elleh at night after you get Torrent. She also gives the Lone Wolf Ashes."],
+["do","Defeat Loretta at Caria Manor","That opens the way to Ranni's Rise."],[472,"Turns you away","First talk at Ranni's Rise. She asks why you came and tells you to leave."],[474,"Agree to serve her","Go back after Rogier suggests it, and join her. She sends you to meet her three followers."],[478,"Report after meeting her followers","Once you've met Iji, Blaidd and Seluvis downstairs, she sends you to find Nokron with Blaidd."],[679,"Offer her the Amber Draught","Seluvis's plot. She sees through it and kills you, and her quest stops until you make amends."],[689,"Gone after your betrayal","Shows the price of the draught: her tower is empty."],[692,"Back after your penance","She returns once you use Celestial Dew at the Church of Vows."],
+["do","Defeat Radahn, then find the Fingerslayer Blade","Radahn's fall opens Nokron, where the blade is hidden."],[811,"Give her the Fingerslayer Blade","She gives you the Carian Inverted Statue and leaves. Seluvis dies after this."],
+["miss","Talk to the miniature Ranni","Pick up the doll in Ainsel River Main, then talk to it at a grace until she answers."],
+["do","Defeat the Baleful Shadow, then Astel","The Shadow gives the Discarded Palace Key for the Dark Moon Ring. Astel guards the way to her."],[1241,"Put the ring on her finger","At the Cathedral of Manus Celes. You get the Dark Moon Greatsword, and her ending opens up."]]],
+["Kenneth Haight",[[25,"Asks you to take back Fort Haight","A noble stuck on a ruin in Mistwood. A knight has taken over his fort."],[49,"Rewards you for freeing the fort","You get the Erdsteel Dagger, and he offers to take you into his service."],[51,"Finds demi-humans in his fort","He's back at the fort, but it's overrun again. Clear it and talk to him."],[1402,"Backs Nepheli as the new lord","In Godrick's throne room after Morgott falls. He has found the ruler he was looking for."]]],
+["Boc the Seamster",[["miss","Free him from the tree","He's disguised as a small tree south of Agheel Lake North. Hit it to change him back. Your list starts at the second location."],[71,"Give him his sewing tools","He's hurt at Coastal Cave. Beat the chiefs inside and return his needle and tools."],[288,"Becomes your seamster","He finds you at Lake-Facing Cliffs and alters clothes for free."],[1140,"Bows to you as his lord","","Your next item is the My Lord gesture, so I think this is where he gives it. Please check."],
+["warn","Don't give him a Larval Tear","He asks to be reborn, and it kills him. Use the \"You're beautiful\" Prattling Pate near him for the good ending."]]],
+["Roderika",[[82,"Mourns her lost companions","She's too afraid to go on to Stormveil. She gives you the Jellyfish Ashes."],[267,"Give her the Chrysalids' Memento","A keepsake from the people who died for her, found in Stormveil."],[268,"Arrives at the Roundtable","She feels useless there. Hewg notices her gift with spirits."],[270,"Becomes a spirit tuner","After you talk to both her and Hewg and rest, she can strengthen your spirit ashes."],[515,"Thanks you for a +4 spirit","She teaches you the Curtsy gesture."],[781,"Roundtable stop after Radahn","","Probably a spirit ash upgrade. I couldn't confirm any new quest talk here."]]],
+["Knight Bernahl",[[88,"Meet him at the Warmaster's Shack","He sells ashes of war and talks about strength."],[1035,"Found at Volcano Manor","He's here as a recusant, a Tarnished who hunts his own kind."],[1064,"Talk after your first contract","He reacts to you taking part in the hunts."],[1079,"Gives you his own contract","After two contracts he hands you the Letter to Bernahl: join him against two targets in Leyndell."],
+["miss","Report the Leyndell contract","He gives you Gelmir's Fury. Your list has the item but not the visit."],[1487,"Last words after Rykard","With Rykard gone, the hunt is over for him."],
+["warn","Finish before Rykard","His contract is lost if Rykard dies first. He later invades you in Farum Azula."]]],
+["Iron Fist Alexander",[[96,"Pull him out of the hole","The warrior jar is stuck on the Stormhill cliff. Hit him from behind to free him."],[129,"Tells you about the Radahn Festival","He's heading to Caelid to test himself."],[767,"Ready for the festival","He joins the warriors at Redmane Castle and can be summoned against Radahn."],[775,"Gathers fallen warriors","After Radahn he fills himself with the remains of the dead, to carry them on."],[794,"Stuck again near Jarburg","Throw oil on him, then hit him to free him."],[971,"Hardens himself in the lava","He's in Mt. Gelmir's lava to become stronger, and gives you a jar to wear."],
+["do","Summon him for the Fire Giant","Optional. His sign is by the arena."],[1711,"Asks you for one last duel","In Farum Azula. He wants to fall to a true warrior, and leaves his Innards for Jar Bairn."]]],
+["D, Hunter of the Dead",[[105,"Warns you about the village","He tells you that Those Who Live in Death haunt Summonwater."],[110,"Sends you to the Bestial Sanctum","After you beat the Mariner, he explains Deathroot and marks the way to Gurranq."],[117,"Teaches you incantations","At the Roundtable, once you've fed Gurranq."],[618,"Give him the Weathered Dagger","Fia asked you to return it to its owner. This leads to his death."],[620,"Found dead","Fia is standing over him. You can take the Twinned Set from his body."],
+["miss","Give the armor to his brother","His twin is in the Siofra Aqueduct, before the Valiant Gargoyles. Your list has the Inner Order gesture there, but not the visit."],[1423,"His brother avenges him","He kills Fia at the Prince of Death's Throne, to avenge D."]]],
+["Sir Gideon Ofnir",[[112,"First meeting","The All-Knowing sizes up a newcomer at the Roundtable."],[119,"Tells you about the shardbearers","He shares where the great runes might be."],[297,"Treats you as a real contender","With a Great Rune in hand, he takes you seriously and shares more."],[406,"Confront him about the village","He ordered the raid on the Village of the Albinaurics that broke Nepheli's trust."],[483,"Give him Seluvis's Potion","He keeps it away from Nepheli. This is the safe choice for her quest."],[619,"Roundtable stop before D's death","","It's between two D visits, and I couldn't tell what it's for."],[1635,"Report Mohg","He pays for news of a hidden demigod."],[1683,"Report Malenia and the Haligtree","He gives you Black Flame's Protection and Lord's Divine Fortification."],
+["warn","Do it before Maliketh","He leaves the Roundtable after that."]]],
+["Brother Corhyn",[[113,"Offers to teach incantations","A prophet at the Roundtable. He also teaches you the Prayer gesture."],[784,"Buy Urgent Heal","A shopping stop. No quest step here."],[1143,"Searching for Goldmask","He has left the Roundtable to find the noble Goldmask."],[1146,"Tell him where Goldmask is","You've just found Goldmask on the broken bridge."],[1147,"Becomes Goldmask's scribe","He writes down what he believes Goldmask's gestures mean."],[1345,"Stuck on Goldmask's riddle","In Leyndell, Goldmask has gone still, and Corhyn can't work out why."],[1391,"Reacts to the solved riddle","Goldmask moves again after the Law of Regression, and Corhyn starts to doubt."],[1472,"Calls Goldmask a madman","On the Mountaintops, he can't accept what Goldmask has concluded."],[1744,"Loses his faith","In the ashen capital. Goldmask's body, nearby, holds the Mending Rune of Perfect Order."],
+["warn","Solve the riddle before burning the Erdtree","The Erdtree Sanctuary clue is out of reach afterward."]]],
+["Diallos",[[121,"Looking for his servant Lanya","A nobleman at the Roundtable who's out of his depth."],[548,"Finds Lanya dead","The recusants killed her. He swears revenge."],[614,"Learns who the recusants are","He now knows to look for Volcano Manor."],[1036,"Has joined Volcano Manor","Tanith has talked him into joining the people he was hunting."],[1065,"Talk after your first contract","He's trying to believe he belongs."],[1080,"Talk after your second contract","His doubts grow. He leaves the manor later."],[1370,"Caring for the jars","He has found a home in Jarburg as its potentate."],[1373,"Dying after the attack","He stood up to the poachers. He asks whether the jars are safe."],
+["warn","See him in Liurnia before Rykard dies","Otherwise his quest ends there."]]],
+["Smithing Master Hewg",[[122,"Meet the smith","The Roundtable's chained smith starts improving your weapons."]]],
+["Fia, Deathbed Companion",[[123,"Offers to hold you","She shares the warmth of champions. It gives Baldachin's Blessing and lowers your health a little until you use it."],[374,"Ask about the Black Knifeprint","Talk in secret. She marks where to find it for Rogier."],[381,"Hold her again while Rogier rests","","This sits between two Rogier visits, and may only pass the time. Please check."],[616,"Gives you the Weathered Dagger","She asks you to return it to its owner, which is D."],[626,"Standing over D's body","She admits what she did, then leaves for Deeproot Depths."],[1416,"Give her the Cursemark of Death","Beat her champions, let her hold you, then hand her the cursemark from the Divine Tower of Liurnia."],[1417,"Enter her dream","She's asleep. Touch her to fight Lichdragon Fortissax, then get her Mending Rune."]]],
+["Gurranq, Beast Clergyman",[[124,"First and second Deathroot","He craves Deathroot, and trades you a beast's gifts for it."],[336,"Third Deathroot","For Bestial Vitality."],[386,"Fourth Deathroot","For Beast's Roar. After this he turns on you: fight until he calms down, but don't kill him."],[954,"Fifth Deathroot","For Beast Claw."],[1022,"Sixth Deathroot","For Stone of Gurranq."],[1454,"Seventh Deathroot","For the Beastclaw Greathammer."],[1513,"Eighth Deathroot","For Gurranq's Beast Claw."],[1565,"Ninth and last Deathroot","For an Ancient Dragon Smithing Stone."]]],
+["Bloody Finger Hunter Yura",[[138,"Warns you about Agheel","He hunts Bloody Fingers and tells you to keep clear of the dragon."],[144,"Thanks you for Nerijus","You beat the invader near Murkwater together."],[158,"Meet him near Agheel","","Your list has three Yura rows around the dragon fight. I only found one meeting in the guides."],[159,"Summon him against Agheel","","Your own note says his sign is by the Stake of Marika. The guides I read don't mention it."],[160,"Talk after Agheel","","See the note above."],[571,"Thanks you at the Academy gate","After you help him beat the Ravenmount Assassin."],[1164,"Dies at the Second Church of Marika","Eleonora has beaten him. Defeat her, and take up his Nagakiba."],
+["miss","Shabriri takes his body","At Zamor Ruins on the Mountaintops. He urges you to seek the Three Fingers."]]],
+["Patches",[[147,"Beat him, then spare him","He ambushes you in Murkwater Cave. Stop when he surrenders, and he opens a shop."],[527,"Another trap on the Scenic Isle","He points you toward something that's bad for you."],[1025,"Kicks you off a cliff","The rainbow stones on Mt. Gelmir were his bait."],[1060,"Sets up shop at Volcano Manor","He has joined the recusants, for the profit."],[1078,"Hands you his own contract","He wants Great Horned Tragoth dealt with, and has you do it."],[1213,"Report Tragoth, then rest","He owes you something."],[1214,"Pays you for Tragoth","Magma Whip Candlestick."],[1488,"Talk after Rykard","He's getting ready to leave the manor."],[1490,"Gives you castanets for Tanith","At the Shaded Castle. He pretends he doesn't care about her."],
+["miss","Final return to Murkwater Cave","Open the chest again for one last fight, and his shop for good."],
+["warn","Don't kill him, and don't rush Rykard","Either one ends his quest."]]],
+["Sorceress Sellen",[[34,"Becomes your teacher","She agrees to teach you sorcery in the cellar at Waypoint Ruins."],[499,"Ask her about Nokron","Show Seluvis's introduction. She says Radahn holds back the stars, so he has to fall."],[983,"Bring her Azur's sorcery","She gives you the key to Lusat's hideaway."],[990,"Bring her Lusat's sorcery","She tells you where her real body is held."],[991,"Take her Primal Glintstone","Her real body is chained in Witchbane Ruins. She asks you to carry her soul to a new one."],[994,"Give her a new body","Place the glintstone in the puppet in Seluvis's hidden cellar."],[999,"Side with her against Jerren","At the Grand Library. She rewards you with the Glintstone Kris."],[1001,"What became of her","Her experiment has turned her into a ball of scholars' heads."]]],
+["Blaidd",[[166,"Finger Snap brings him down","He's howling on the ruins in Mistwood, hunting Darriwil. Kale teaches you the gesture."],[170,"Thanks you for Darriwil","You beat the Bloodhound Knight in the evergaol. He mentions Iji."],[476,"Meet him as Ranni's shadow","He serves Ranni too, and asks you to join him at Siofra River."],[496,"Can't find a way to Nokron","He sends you to ask Seluvis."],[500,"Tell him what Sellen said","Radahn holds the stars. He'll meet you at Redmane Castle."],[766,"Joins you for the festival","He can be summoned against Radahn."],[774,"Celebrates the win","A star has fallen and opened Nokron."],[813,"Free him from the evergaol","Iji locked him up, fearing he'd turn on Ranni."],[1246,"Lost to madness","He's outside Ranni's Rise, still loyal to her, and you have to fight him."]]],
+["Irina",[[179,"Asks you to carry a letter","She fled Castle Morne, and wants her father Edgar to leave too."],
+["warn","Don't kill her","That would end Hyetta's quest."]]],
+["Edgar",[[231,"Deliver Irina's letter","He won't leave his post until the castle's treasured sword is safe."],[236,"Finds Irina dead","He swears revenge."],
+["do","Defeat him at the Revenger's Shack","He invades you in western Liurnia, driven mad. He drops a Shabriri Grape for Hyetta."]]],
+["Gatekeeper Gostoc",[[246,"Offers a quiet way into Stormveil","He suggests the side path. He also takes a share of your runes when you die in the castle."],[286,"Stomps on Godrick","He hated his master. He opens a shop here."],[1403,"Serves the new lord","In the throne room with Nepheli and Kenneth."]]],
+["Sorcerer Rogier",[[260,"Searching Stormveil for something","A friendly sorcerer in the chapel who's looking into what's hidden under the castle."],[372,"Ask about the face below Stormveil","He's hurt at the Roundtable. He gives you his rapier and asks about the Black Knives."],[380,"Give him the Black Knifeprint","Now he can study who killed Godwyn."],[382,"Points you to Ranni","After you rest, he says the trail leads to her."],[473,"Tell him Ranni sent you away","He suggests you enter her service to learn more."],[615,"Falls into his last sleep","Death blight is taking him. He later leaves a letter and his gear."],
+["warn","Finish the Knifeprint before serving Ranni","His quest closes early otherwise."]]],
+["Nepheli Loux",[[282,"Offers to fight Godrick with you","A warrior serving Gideon. She can be summoned for the boss."],[295,"Named as Gideon's daughter","She thanks you and gives you the Arsenal Charm."],[392,"Horrified by the massacre","At the Village of the Albinaurics. She starts to question her father's orders."],[405,"Cast out by Gideon","She's downstairs at the Roundtable, and has lost her purpose."],[407,"Check on her after Gideon","You've just confronted him."],[440,"Give her the Stormhawk King","The ashes remind her of home and of who she is."],[1400,"Becomes lord of Stormveil","After Morgott falls. She gives you an Ancient Dragon Smithing Stone."],
+["warn","Never give her Seluvis's Potion","It ends her quest and turns her into a puppet."]]],
+["Hyetta",[[289,"Asks for a Shabriri Grape","A blind maiden who says the grapes let her see a distant light."],[316,"Second grape","She's west of Purified Ruins."],[428,"Third grape","At Gate Town Bridge. Rest afterward."],[429,"Tell her what the grapes are","They're human eyes. She's horrified, but goes on."],[489,"Needs one more, a special one","At Bellum Church she asks for a Fingerprint Grape."],[663,"Give her the Fingerprint Grape","Vyke drops it near the Church of Inhibition."],[1695,"Becomes the Three Fingers' maiden","You get the Frenzied Flame Seal."],
+["warn","The Three Fingers lock your ending","Only Miquella's Needle undoes it, and Melina leaves you."]]],
+["Thops",[[291,"Asks for an Academy key","A humble sorcerer who's locked out of Raya Lucaria."],[627,"Give him the second key","He thanks you with the Erudition gesture and heads inside."],[630,"Found dead in the Academy","He never finished his studies. His barrier spell is his legacy."]]],
+["Enia, the Finger Reader",[[293,"Speaks for the Two Fingers","You show your Great Rune, and she tells you to seek the Elden Ring."]]],
+["Latenna",[["do","Get the right medallion from Albus","He's disguised as a pot in the Village of the Albinaurics."],[415,"Promise to take her to the Haligtree","Show her the medallion. She joins you as a spirit ash."],
+["miss","Bring her to Apostate Derelict","Summon her by the large Albinauric. Your list has the smithing stone, but not the visit."],
+["warn","Meet her before the left medallion","She dies if you get the Castle Sol half first."]]],
+["Smithing Master Iji",[[450,"Meet the giant smith","He guards the road to Caria Manor and warns you off."],[475,"Welcomes you as Ranni's ally","One of her three followers."],[690,"Gone after your betrayal","He's missing while Ranni's quest is broken."],[693,"Back after your penance","He returns along with Ranni."],[814,"Explains why he locked Blaidd up","He was afraid of what the Two Fingers made Blaidd to do."],[1251,"Tell him Blaidd is dead","He's found dead when you come back later."]]],
+["Preceptor Seluvis",[[477,"Meet Ranni's third follower","He looks down on you, but has a use for you."],[479,"Gives you a potion for Nepheli","He won't say what it does."],[484,"Say the potion was delivered","He starts to trust you, and offers you one of his puppets."],[497,"Gives you a letter for Sellen","She's his lead on how to reach Nokron."],[519,"Buy a second puppet","He trades them for Starlight Shards."],[675,"Bring him the Amber Starlight","He's plotting something bigger. You get the Magic Scorpion Charm."],[677,"Gives you a draught for Ranni","He wants to make her his puppet."],[680,"Found dead","","In your route this comes right after you offer Ranni the draught, which may be the cause. The guides only say he dies after she gets the Fingerslayer Blade."],
+["warn","Do this before the Fingerslayer Blade","Seluvis dies once Ranni has it."]]],
+["Pidia, Carian Servant",[[521,"Find his hidden shop","He's in Caria Manor. He sells a Larval Tear."],[686,"Killed by his own puppets","","This goes with Seluvis's death, so the same timing question applies."]]],
+["Rya",[[526,"Asks you to find her necklace","A thief took it. She's on the road in Liurnia."],[535,"Invites you to Volcano Manor","Return the necklace."],[1026,"Brings you to Volcano Manor","From Altus Plateau, she takes you straight there."],[1037,"Welcomes you to the manor","She's glad you joined."],[1063,"Shows her true form","After your first contract. Her real name is Zorayas, and she's a serpent."],[1066,"Talk again about who she is","","She has several lines here. I couldn't tell which one you mean."],[1081,"Hears noises behind the walls","After your second contract. This leads you to the hidden passage."],[1085,"Tell her about the hidden town","You found the prison town behind the wall."],[1098,"Give her the Serpent's Amnion","It shows how she was born. She runs away."],[1101,"Decide her fate","She's hiding below the manor and asks to die. Refuse, then come back after Rykard for the best ending."],
+["warn","Don't kill Rykard too early","He has to live until you've found her hiding place."]]],
+["Blackguard Big Boggart",[[529,"Buy back Rya's necklace","He's the thief. He sells it for 1,000 runes."],[531,"Buy prawns and befriend him","This starts his own quest."],[1273,"Warns you about the Dung Eater","He has moved to the Leyndell moat, and he's scared."],[1321,"Found badly hurt","The Dung Eater got to him. Talk to him, and the Dung Eater invades."],[1322,"Dies","You can take a Seedbed Curse and his gear."],
+["warn","Meet Rya first","His quest is lost if you join Volcano Manor before talking to her in Liurnia."]]],
+["Miriel, Pastor of Vows",[[586,"Meet the turtle pastor","He teaches sorceries and incantations, and explains absolution."],[691,"Atone for betraying Ranni","Use Celestial Dew at the Church of Vows."]]],
+["Gowry",[[701,"Asks you to find a golden needle","A sage near Sellia who wants to help a sick girl named Millicent."],[746,"Repairs the needle","Bring it from Commander O'Neil, reload, then collect it."],[753,"Opens his shop","He's back at the shack after Millicent leaves."],[946,"Ask him about Millicent","","I think this is follow-up talk after you meet her in Altus."],[1126,"Buy Pest Threads","You also get the Desperate Prayer gesture here."],[1649,"Follow-up at the Haligtree","","I couldn't tell what this visit is for."],[1660,"After you help Millicent fight","You've just protected her from her sisters."],[1665,"Learn what he wanted, then kill him","He raised the sisters for the scarlet rot. He drops the Flock's Canvas Talisman."]]],
+["Millicent",[[748,"Give her the needle","It holds back the scarlet rot at the Church of the Plague."],[749,"Wakes up and thanks you","After resting. She gives you the Prosthesis-Wearer Heirloom."],[752,"Recovering at Gowry's shack","She plans to travel and find out who she is."],[945,"Meets you in Altus","She's missing an arm, and your next task is finding her a prosthesis."],[1125,"Give her the Valkyrie's Prosthesis","Now she can fight again."],[1163,"Resting at Windmill Heights","After you beat the Godskin Apostle. She talks about her sisters."],[1457,"On her way to the Haligtree","In the snow on the Mountaintops."],[1648,"Reaches the Haligtree","At the Prayer Room, looking for Malenia."],
+["do","Protect her from her sisters","Use the gold sign. The red sign kills her and ends the good path."],[1662,"Pulls out the needle","She'd rather rot as herself than bloom as someone else."],[1663,"Leaves you the needle","Use it on Malenia's flower to get Miquella's Needle."]]],
+["Finger Maiden Therolina",[[764,"Meet her at Redmane Castle","She teaches you Polite Bow."]]],
+["Witch-Hunter Jerren",[[768,"Opens the Radahn Festival","He's the host, and tells the warriors why Radahn deserves this fight."],[909,"Talks about his hunt","With Radahn gone, he goes back to hunting Sellen."],[993,"Standing over Sellen's old body","He thinks he has finished her."]]],
+["Dung Eater",[[787,"First look at him","He's sealed in a back room at the Roundtable, and he hates everyone."],[1109,"Show him a Seedbed Curse","He gives you the Sewer-Gaol Key to reach his real body."],[1319,"Free him from his cell","In the sewers below Leyndell."],[1320,"Calls you out to the moat","He's gone from the Roundtable, and has left a challenge."],[1329,"Asks for more Seedbed Curses","After you beat him at the moat."],[1655,"Give him five Seedbed Curses","You get the Mending Rune of the Fell Curse."]]],
+["The Great-Jar",[[789,"Sends three challengers","Beat all three in one go to earn Great-Jar's Arsenal."]]],
+["Lady Tanith",[[1027,"Asks you to join Volcano Manor","She gives you the Drawing-Room Key, and you start hunting Tarnished for her."],[1061,"Reward for Istvan","Magma Shot."],[1067,"Ask about Rya's troubles","","The guides list this as an optional talk around here."],[1076,"Reward for Rileigh","Serpentbone Blade."],[1086,"Ask about Zorayas","You've found the hidden town, and she explains Rya's birth."],[1107,"Gives you the Tonic of Forgetfulness","She'd rather Rya forgot what she learned."],[1476,"Takes you to meet her lord","After Juno Hoslow, you've earned an audience with Rykard."],[1485,"Talk after Rykard's defeat","She takes it strangely well."],[1489,"Found eating Rykard","She wants him to live on inside her."],[1492,"Show her the castanets","Bring them from Patches. Killing her brings out her Crucible Knight."],
+["warn","Finish the contracts before Rykard","The rest of the manor's rewards depend on him being alive."]]],
+["Frustrated Spirit",[[1031,"Painting spirit at Volcano Manor","","I didn't find this one in the guides. Please check what it's for."]]],
+["The Noble Goldmask",[[1145,"Found on the broken bridge","He stands silent, pointing at the Erdtree."],
+["do","Cast Law of Regression at the Erdtree Sanctuary","It reveals that Radagon is Marika. That's the answer Goldmask needs."],[1389,"Tell him what Regression revealed","He starts to move again, and you get Golden Order Totality."]]],
+["Jar Bairn",[[1366,"Says your hands are too rough","He's looking for a new potentate with smooth hands. Then rest."],[1367,"Tells you about the poachers","Then rest."],[1368,"More about life in Jarburg","","Your list has four visits in a row here. The guides describe two."],[1369,"More about life in Jarburg","","See the note above."],[1371,"Wonders about Diallos","He isn't sure Diallos is up to the job. Then rest and let time pass."],[1372,"After the poachers attack","Jars are broken, and Diallos is hurt."],[1374,"Sits with Diallos","Diallos has died. Then rest."],[1377,"Back at the steps","He's deciding to be a warrior. Then rest."],[1378,"Ready to set out","He talks about his uncle, Alexander."],[1715,"Give him Alexander's Innards","He takes his uncle's strength with him. Rest, and find the Companion Jar."],
+["warn","Never break a jar in Jarburg","It ends the quest."]]],
+["Thiollier",[[3024,"Offers you his poisons","At the Pillar Path Cross. He longs for St. Trina."],
+["miss","Bring him Moore's Black Syrup","It gets you Thiollier's Concoction, which the priestess's quest needs."],
+["miss","Tell him where St. Trina is","She's in the Garden of Deep Purple."],
+["do","Drink St. Trina's nectar until she speaks","It kills you each time."],[2080,"Pass on her words, then beat him","He can't bear what she said, and attacks. He drops St. Trina's Smile."],
+["do","Summon him at Enir-Ilim","He can stay with you for the final boss."]]],
+["Igon",[["miss","Meet him at the Pillar Path","He's broken, and screaming about Bayle."],
+["miss","Take part in the priestess's rite","At the Grand Altar. Decide whether to give her Thiollier's Concoction before Bayle."],[1845,"Asks you to call him against Bayle","After the two drakes. He gives you his finger."],
+["do","Summon him in Bayle's arena","His sign is just inside, on the left."],[2222,"Found dead, at peace","At his last spot by the drakes. You can take his bow and armor."]]],
+["Hornsent Grandam",[[1911,"Wear the Divine Beast Head for her","After the Dancing Lion. She takes you for the beast and gives you Watchful Spirit."],
+["miss","Return after Messmer","Wear the head again for the Gourmet Scorpion Stew."]]],
+["Hornsent",[[1933,"Marks more crosses on your map","He wants revenge on Messmer."],
+["miss","Talk after the charm breaks","At the Highroad Cross, along with Leda."],
+["do","Summon him against Messmer","He has to be alive. Afterward he invades you."]]],
+["Moore",[["miss","Meet him at the Main Gate Cross","He sells goods and speaks kindly of the forager brood."],[1941,"Gives you Forager Brood Cookbook 7","After you have cookbook 4."],
+["miss","Asks whether to stay sad","After the charm breaks. \"Put it behind you\" means you fight him at Enir-Ilim."],
+["warn","Don't kill the friendly pests","Kill two, and he invades you."]]],
+["Dryleaf Dane",[["do","Read the Monk's Missive","At the Highroad Cross. It comes with the May the Best Win gesture."],[1979,"Duel him at Moorth Ruins","Use the gesture in front of him. He says nothing."]]],
+["Everyone after the charm breaks",[[2059,"Split this into one visit per person","You planned to break this row up. It covers Leda, Hornsent, Freyja, Ansbach, Moore and Thiollier."]]],
+["Count Ymir",[[2068,"Asks you to ring the first bell","He gives you a map to the Finger Ruins of Rhia."],[2081,"Sends you to the second bell","The Finger Ruins of Dheo."],[2200,"Gives you the third map","It leads below the cathedral itself."],[2207,"Defeat him","After Metyr falls, he reveals he wants to be a mother of fingers."]]],
+["Sir Ansbach",[["miss","Meet him at the Main Gate Cross","He served Mohg, and wants to know what Miquella did."],
+["miss","Studying in the storehouse","On the first floor of Shadow Keep. He asks for the Secret Rite Scroll."],
+["miss","Tell him about Freyja first","Do this before you hand over the scroll, or you won't get her letter."],[2102,"Gives you a letter for Freyja","After he reads the scroll."],
+["do","Defend him from Leda","Then you can summon him at Enir-Ilim and for the final boss."]]],
+["Redmane Freyja",[["miss","Meet her at the Three-Path Cross","One of Radahn's soldiers, now following Miquella."],
+["miss","Talk after the charm breaks","At the Three-Path Cross."],
+["miss","Find her in the storehouse","On the seventh floor. She can't read an old text, and thinks Ansbach can."],[2103,"Bring her Ansbach's letter","She gives you the Golden Lion Shield."]]],
+["Melina",[["miss","Offers you an accord","Rest at a grace early on. She gives you Torrent. Your list has the whistle, but not the talk."],
+["miss","Brings you to the Roundtable","After Margit, or once you leave Limgrave."],
+["miss","Says goodbye in Leyndell","At the East Capital Rampart."],
+["miss","Asks you to burn the Erdtree","After Morgott. She goes with you to the Forge of the Giants."]]],
+["Leda",[["miss","Meets you at the cocoon","She leads the followers of Miquella, and sends you into the Realm of Shadow."],
+["miss","Talk at the Highroad Cross","Before Shadow Keep. She wonders who can be trusted."],
+["miss","The charm breaks","Talk to her again after Miquella's Great Rune breaks."],
+["miss","Help her or Hornsent","At Shadow Keep's storehouse. Your list has both rewards: Swift Slash for siding with Hornsent, and Lacerating Crossed-Tree for siding with her. You can only get one per run."],
+["do","Defeat her at Enir-Ilim","Allies you kept alive can join you."]]],
+["Jolán",[["miss","Talk to her after each bell","She guards Ymir, and slowly doubts him."],
+["miss","Give her an iris","She's dying in the cathedral after Ymir. The Iris of Grace is the kinder choice. Fire Knight Queelign gets the other one."],
+["miss","Bring her and Anna together","At Rabbath's Rise."]]]];
+const QKEEP=new Set([415,1845,1911,1933,1941,2059,2068,2080,2081,2102,2103,2200,2207,2222]);
+const QV={};QUESTS.forEach((q,i)=>q[1].forEach(s=>{if(typeof s[0]=='number')QV[s[0]]=[i,s]})); // item id to [quest, step]
 // Brent's edits, by item id (or area-<first item id>). An empty edit means the original text.
 const edits={},held=new Set(),evr={};let seen='',fresh=true; // held: moves not saved yet. evr: when each saved edit was last seen, so a slow reply can't undo a newer one.
 const ed=x=>{const e=edits[x[0]];return e&&e.n?e:null};
-const name=x=>ed(x)?ed(x).n:nm(x)[0],place=x=>ed(x)?ed(x).p||'':nm(x)[1]||x[3];
+// A visit is called "NPC - why you're talking to them". An edited name wins, unless it's just the NPC's name.
+const visit=x=>QV[x[0]],npcOf=x=>visit(x)?QUESTS[visit(x)[0]][0]:'';
+const name=x=>{const v=visit(x),n=ed(x)?ed(x).n:nm(x)[0];return !v||QKEEP.has(+x[0])||ed(x)&&n!=npcOf(x)&&n!=nm(x)[0]?n:npcOf(x)+' - '+v[1][1]};
+// The two halves of that name, and the longer explanation (w in the edit row).
+const who=x=>{const n=name(x),q=npcOf(x);return q&&n.startsWith(q+' - ')?q:n},label=x=>{const n=name(x),q=npcOf(x);return q&&n.startsWith(q+' - ')?n.slice(q.length+3):visit(x)?visit(x)[1][1]:n};
+const why=x=>{const w=(edits[x[0]]||{}).w;return w!=null?w:visit(x)?visit(x)[1][2]:''};
+place=x=>ed(x)?ed(x).p||'':nm(x)[1]||x[3];
 const sub=x=>{const e=ed(x);if(e)return[e.p,e.d].filter(Boolean).join('. ');const p=nm(x)[1];return[p&&!x[3].includes(p)?p:'',x[3],x[2]].filter(Boolean).join('. ')};
 // Kinds of row (k in the edit row): '' item or boss, sub (drops from the boss above it, or is bought from the merchant above it), merch (merchant), grace (Site of Grace on the way), tele (teleport to one), loc (location on the way).
 // Boss drops and Sites of Grace in the original list start with these kinds. k:'item' turns one back into an ordinary item.
@@ -307,7 +450,7 @@ const PRE=/^\W*(unlock|discover|reach|visit|enter|find|found|rest at|teleport|wa
 const graceName=x=>name(x).replace(PRE,'').replace(/[\s(,\-]*\bsite of grace\b.*$/i,'').trim()||name(x);
 const norm=x=>graceName(x).toLowerCase().replace(/^the /,'').replace(/[^a-z0-9]+/g,' ').trim();
 const akey=s=>'area-'+s.first,area=s=>(edits[akey(s)]||{}).n||s.s;
-const take=r=>{if(/^map-n?\d+$/.test(r.id))return takeMap(r);const t=Date.parse(r.updated_at);if(t){if(held.has(r.id)||t<(evr[r.id]||0))return;evr[r.id]=t}if(/^(area-)?n?\d+$/.test(r.id)&&JSON.stringify(edits[r.id])!=JSON.stringify(r.data||{})){edits[r.id]=r.data||{};fresh=true}};
+const take=r=>{if(/^level-\w+$/.test(r.id))return takeLevel(r);if(/^map-n?\d+$/.test(r.id))return takeMap(r);const t=Date.parse(r.updated_at);if(t){if(held.has(r.id)||t<(evr[r.id]||0))return;evr[r.id]=t}if(/^(area-)?n?\d+$/.test(r.id)&&JSON.stringify(edits[r.id])!=JSON.stringify(r.data||{})){edits[r.id]=r.data||{};fresh=true}};
 // Build the areas from the original list plus Brent's added items (after), new areas (brk) and removed items (x).
 // An area's o is its own item order, after Brent moved something in or out of it.
 function rebuild(){
@@ -366,7 +509,7 @@ function overlay(flash){
   return `<div class="buy">${k.slice(at,at+6).map(id=>`<span class="cut ${S.done[id]?'b':id==k[n]?'c':''} ${shopping&&id==S.last?'fresh':''}">${E(name(by[id]))}</span>`).join('')}${k.length>1?`<span class="n">${d} of ${k.length} bought</span>`:''}</div>`};
  // What came with the item just ticked pops in under it.
  const extra=x=>{const k=kidsFor(x[0]).filter(id=>S.done[id]).map(id=>by[id]);return k.length?`<div class="with">${k.slice(0,k.length>5?4:5).map((y,i)=>`<span class="cut" style="--i:${i}">${E(name(y))}</span>`).join('')}${k.length>5?`<span style="--i:4">and ${k.length-4} more</span>`:''}</div>`:''};
- const li=(x,c)=>`<li class="${c}"><div class="cut">${E(name(x))}</div>${c!='done'&&place(x)?`<span class="cut">${E(place(x))}</span>`:''}${c=='done'?extra(x):c=='now'&&isM(x)&&kidsFor(x[0]).length?buying(x):''}</li>`;
+ const li=(x,c)=>{const tw=c=='now'&&who(x)!=name(x);return `<li class="${c}"><div class="cut">${E(who(x))}</div>${c!='done'&&(tw||place(x))?`<span class="${tw?'wrap talk':'cut'}">${E(tw?label(x):place(x))}</span>`:''}${c=='done'?extra(x):c=='now'&&isM(x)&&kidsFor(x[0]).length?buying(x):''}</li>`};
  return `<div class="ov ${flash?shopping?'bought':'got':''}"><div class="sec">${E(area(s))}</div><ul>${g?li(g,'done'):''}${up.map((x,i)=>li(x,i?'':'now')).join('')||`<li class="now">${ending()}</li>`}</ul><div class="num">${nDone(s)} of ${counted(s).length}</div></div>`}
 
 /* ---------- route map ---------- */
@@ -375,6 +518,37 @@ function overlay(flash){
 // Images: maps/maps.json {id:{name,w,h}} and maps/<id>/<level>/<col>_<row>.webp, level 0 full size, 1 half, 2 quarter, in 2048 px squares.
 const MAPMODE=!OBS&&/[?&]map/.test(location.search),TILE=2048,CAP=.6,MNAMES={over:'The Lands Between',under:'Underground',dlc:'Realm of Shadow'};
 const pins={};let MAPS=null,mapFresh=false;
+// Leveling plans: er_items rows level-<name>: {name, from: starting level, base:{stat:value}, rows:[[stat, note, {stat:value} if you rebirth right after]]}. Row 0 is level from+1. Totals are worked out, never stored.
+// A run keeps lv:{plan, at:{plan name: level reached}}. er_state.data.mode is what the overlay shows: list or level.
+const PLANS={},STATS=['Vigor','Mind','Endurance','Strength','Dexterity','Intelligence','Faith','Arcane'];let mode='list';
+const okMode=st=>st&&/^(level|quest)$/.test(st.data.mode)?st.data.mode:'list';
+// Which quest the overlay shows: npc {q: quest number, v: the visit it's about}.
+let npc=null;const okNpc=st=>{const n=st&&st.data.npc;return n&&QUESTS[n.q]?n:null};
+const planKey=()=>{const k=S.lv&&S.lv.plan;return PLANS[k]?k:PLANS.int?'int':Object.keys(PLANS)[0]},plan=()=>PLANS[planKey()];
+const lvAt=()=>{const p=plan(),a=((S.lv||{}).at||{})[planKey()];return a==null?p.from:a},lvN=()=>Math.max(0,Math.min(plan().rows.length,lvAt()-plan().from));
+const setLv=(k,a)=>{const l=S.lv||{};S.lv={plan:k,at:a==null?{...l.at}:{...l.at,[k]:a}}};
+// Move n rows up or down the plan.
+const lvStep=d=>{if(!plan())return;const p=plan(),n=Math.max(0,Math.min(p.rows.length,lvN()+d));setLv(planKey(),p.from+n)};
+// Every row worked out: level l, stat s, value before and after it, and all stats (o) once it's done.
+const lvRows=()=>{const p=plan();let o={...p.base};return p.rows.map((r,i)=>{const was=o[r[0]];o={...o,[r[0]]:was+1};const q={l:p.from+i+1,s:r[0],was,to:was+1,note:r[1]||'',re:r[2]};if(r[2])o={...o,...r[2]};q.o=o;return q})};
+const visits=q=>QUESTS[q][1].filter(s=>typeof s[0]=='number'&&by[s[0]]);
+const visitOf=x=>x&&visit(x)?{q:visit(x)[0],v:x[0]}:null;
+// The visit you're at: the next thing on the checklist, or the one just ticked, or the next one coming up.
+const pickNpc=()=>{const up=next(200).map(x=>isBuy(x)?by[parent[x[0]]]:x).map(visitOf);return up[0]||visitOf(by[S.last])||up.slice(0,6).find(Boolean)||up.find(Boolean)||visitOf(lastVisit())||{q:0,v:visits(0)[0][0]}};
+const lastVisit=()=>all.filter(x=>visit(x)&&S.done[x[0]]).pop();
+const pickIn=q=>{const l=visits(q),o=l.find(s=>!S.done[s[0]])||l[l.length-1];return o&&{q,v:o[0]}};
+// Next while a quest is showing: tick this visit. A merchant goes back to the checklist instead, to tick what you buy. If it's already ticked, go on to the next NPC if one is next on the checklist, or back to the checklist.
+const questNext=()=>{const x=npc&&by[npc.v];if(x&&!S.done[x[0]]){if(isM(x)&&kidsFor(x[0]).some(i=>open(by[i]))){mode='list';npc=null;return}tickIt(x);return roll()}const n=next(1)[0],v=visitOf(n&&isBuy(n)?by[parent[n[0]]]:n);if(v)npc=v;else{mode='list';npc=null}};
+function questView(flash){
+ const n=npc&&visits(npc.q).some(s=>s[0]==npc.v)?npc:pickNpc(),L=QUESTS[n.q][1].filter(s=>typeof s[0]=='number'?by[s[0]]:s[0]=='do'),V=visits(n.q),i=L.findIndex(s=>s[0]==n.v),at=Math.max(0,i-3),done=S.done[n.v]; // nothing after this visit, so the story isn't spoiled
+ const li=(s,j)=>{const x=by[s[0]],c=j==i?'now'+(done?' fin':''):j<i?'done':s[0]=='do'?'sm':'',t=x?label(x):s[1],w=j==i?why(x):'';return `<li class="${c} ${s[0]=='do'?'sm':''}"><div class="wrap">${E(t)}</div>${w?`<span class="why">${E(w)}</span>`:''}</li>`};
+ return `<div class="ov qst ${flash?'got':''}"><div class="sec">${E(QUESTS[n.q][0])}</div><ul>${L.slice(at,i+1).map((s,j)=>li(s,j+at)).join('')}</ul><div class="num">Visit ${V.findIndex(s=>s[0]==n.v)+1} of ${V.length}</div></div>`}
+function levelView(flash){
+ const n=lvN(),R=lvRows(),o=n?R[n-1].o:plan().base,x=R[n],now=x&&`${E(x.s)} <i>${x.was}</i> to ${x.to}`;
+ const li=(r,c)=>`<li class="${c}"><div class="cut">${c=='now'?now:E(r.s)+' '+r.to}</div><span class="cut">Level ${r.l}</span>${c=='now'&&r.note?`<span class="note">${E(r.note)}</span>`:''}</li>`;
+ return `<div class="ov lvl ${flash?'got':''}"><div class="sec">Leveling Up</div><ul>${n?li(R[n-1],'done'):''}${x?li(x,'now')+R.slice(n+1,n+4).map(r=>li(r,'')).join(''):'<li class="now">Plan complete</li>'}</ul><div class="lvs"><b>Level ${lvAt()}</b><dl>${STATS.map(k=>`<div class="${x&&x.s==k?'t':''}"><dt>${k}</dt><dd>${o[k]??''}</dd></div>`).join('')}</dl></div></div>`}
+const lvHeld=new Set(),lvVer={}; // plans changed here and not saved yet, and when each saved plan was last seen
+const takeLevel=r=>{const k=r.id.slice(6),t=Date.parse(r.updated_at);if(lvHeld.has(k)||t<(lvVer[k]||0))return;if(t)lvVer[k]=t;if(JSON.stringify(PLANS[k])!=JSON.stringify(r.data)){if(r.data&&Array.isArray(r.data.rows)&&r.data.rows.length)PLANS[k]=r.data;else delete PLANS[k];mapFresh=true}};
 const takeMap=r=>{const id=r.id.slice(4),d=r.data||{};const t=Date.parse(r.updated_at);if(waiting.has(id)||t<(ver[id]||0))return;if(t)ver[id]=t;if(JSON.stringify(pins[id]||{})==JSON.stringify(d))return;if(real(d))pins[id]=d;else delete pins[id];mapFresh=true};
 // A row counts if it has a pin (m) or a path drawn before its pin is placed.
 const real=d=>!!(d.m||(d.pts&&d.pts.length)),pinned=id=>pins[id]&&pins[id].m?pins[id]:null;
@@ -568,30 +742,42 @@ async function obsStart(){
  const maps=async()=>{try{if(!await getMaps())throw 1;if(!MAPS)return;await leaflet();const d=document.createElement('div');$('mm').remove();d.id='mm';$('obs').append(d);mini=miniMap(d);pull()}catch(e){console.error(e);setTimeout(maps,15000)}};
  const mapNow=()=>{if(!mini)return;const ov=box.querySelector('.ov'),u=parseFloat(getComputedStyle(document.body).getPropertyValue('--u'))*innerWidth/100;if(ov)$('mm').style.top=`calc(${Math.max(27,Math.ceil((ov.offsetTop+ov.offsetHeight)/u+1))}*var(--u))`;
   const up=next(1)[0],k=u+'|'+innerWidth;mini.show(up&&(parent[up[0]]??up[0]),k!=big);big=k};
- let lastT=0,working=false;const q=[];
+ let lastT=0,working=false,goal='',want=null,ready=false;const q=[]; // want: the view to save after a press changed it, once the run itself is saved (ready)
  // Flash only when something was newly ticked, not when the back key returns to an older item.
- const paint=()=>{const t=S.done[S.last]||0,h=overlay(false);if(h!=html){box.innerHTML=overlay(last!==null&&S.last&&S.last!=last&&t>lastT);html=h}last=S.last;lastT=t;try{mapNow()}catch(e){console.error(e)}};
+ // Switching between the checklist and the leveling plan: what's there fades out, then the other fades in.
+ let on=null,fading=false,lastAt=null;
+ const paint=()=>{const m=mode=='level'&&plan()?'level':mode=='quest'?'quest':'list';if(fading)return;
+  if(on!==null&&m!=on){fading=true;box.classList.add('out');if(mini)mini.show(null);setTimeout(()=>{fading=false;on=null;html='';lastAt=null;paint();void box.offsetWidth;box.classList.remove('out')},400);return}
+  on=m;
+  if(m=='level'){const h=levelView(false);if(h!=html){box.innerHTML=levelView(lastAt&&lastAt[0]==planKey()&&lvAt()>lastAt[1]);html=h}lastAt=[planKey(),lvAt()];if(mini)mini.show(null);return}
+  if(m=='quest'){const k=npc?npc.v:'',d=!!S.done[k],h=questView(false);if(h!=html){box.innerHTML=questView(lastAt&&lastAt[0]===k&&d&&!lastAt[1]);html=h}lastAt=[k,d];last=S.last;lastT=S.done[S.last]||0;if(mini)mini.show(null);return}
+  const t=S.done[S.last]||0,h=overlay(false);if(h!=html){box.innerHTML=overlay(last!==null&&S.last&&S.last!=last&&t>lastT);html=h}last=S.last;lastT=t;try{mapNow()}catch(e){console.error(e)}};
  const pull=async()=>{if(working)return;const n=++seq;try{
   const st=must(await db.from('er_state').select('data').eq('id','current').maybeSingle());
   document.body.style.setProperty('--u',okSize(st&&st.data.size)/100+'vw');
-  const id=st&&st.data.run;if(!id){if(n==seq){box.innerHTML=html='';if(mini)mini.show(null)}return}
+  mode=okMode(st);npc=okNpc(st);const id=st&&st.data.run;if(!id){if(n==seq){box.innerHTML=html='';if(mini)mini.show(null)}return}
   const r=must(await db.from('er_runs').select('data').eq('id',id).maybeSingle());
   await loadEdits();if(n!=seq||!r)return;S=clean(r.data);paint();
  }catch(e){console.error(e)}};
- // Hotkeys: the OBS script "elden_ring_hotkeys.lua" sends er-checklist events with cmd next or back. Presses wait in q until they are saved.
- const press=c=>{if(c=='next'){const x=next(1)[0];if(!x)return;tickIt(x);roll()}
-  else{const x=lastTicked();if(!x)return;const t=S.done[x[0]];for(const id in S.done)if(S.done[id]==t)delete S.done[id];sync();const l=lastTicked();S.last=l?l[0]:0;if(where[x[0]]<S.cur)S.cur=where[x[0]]}
+ // Hotkeys: the OBS script "elden_ring_hotkeys.lua" sends er-checklist events with cmd next, back, level or quest (switch to that view, or back to the checklist). Next and back move whichever is showing. Presses wait in q until they are saved.
+ const press=c=>{if(mode=='level'&&plan())return lvStep(c=='next'?1:-1);
+  if(mode=='quest'&&c=='next'){questNext();S.at=D[S.cur].first;return}
+  if(c=='next'){const x=next(1)[0];if(!x)return;tickIt(x);roll()}
+  else{const x=lastTicked();if(!x)return;const t=S.done[x[0]];for(const id in S.done)if(S.done[id]==t)delete S.done[id];sync();const l=lastTicked();S.last=l?l[0]:0;if(where[x[0]]<S.cur)S.cur=where[x[0]];if(mode=='quest'&&visit(x))npc=visitOf(x)}
   S.at=D[S.cur].first};
  const work=async()=>{if(working)return;working=true;seq++;let tag='';
-  while(q.length){try{
-   const st=must(await db.from('er_state').select('data').eq('id','current').maybeSingle()),id=st&&st.data.run;if(!id){q.length=0;break}
+  while(q.length||ready){try{
+   const st=must(await db.from('er_state').select('data').eq('id','current').maybeSingle()),id=st&&st.data.run;if(!id){q.length=0;ready=false;break}
+   if(ready){must(await db.from('er_state').upsert({id:'current',data:{...st.data,...want},updated_at:new Date().toISOString()}));ready=false;want=null;continue}
+   mode=okMode(st);npc=okNpc(st);
+   if(q[0]=='level'||q[0]=='quest'){goal=goal||(mode==q[0]?'list':q[0]);if(goal=='quest'){const r=must(await db.from('er_runs').select('data').eq('id',id).maybeSingle());if(r){S=clean(r.data);npc=pickNpc()}}must(await db.from('er_state').upsert({id:'current',data:{...st.data,mode:goal,npc},updated_at:new Date().toISOString()}));mode=goal;goal='';q.shift();paint();continue}
    const r=must(await db.from('er_runs').select('data').eq('id',id).maybeSingle());if(!r){q.length=0;break}
-   S=clean(JSON.parse(JSON.stringify(r.data)));if(tag&&r.data.by==tag){q.splice(0,q.n);tag='';paint();continue} // the last save did arrive
-   q.n=q.length;q.slice().forEach(press);paint();tag='keys'+ME+Date.now();
-   must(await db.from('er_runs').upsert({id,data:{...r.data,...S,by:tag},updated_at:new Date().toISOString()}));q.splice(0,q.n);tag=''
+   S=clean(JSON.parse(JSON.stringify(r.data)));if(tag&&r.data.by==tag){q.splice(0,q.n);tag='';if(want){ready=true;mode=want.mode;npc=want.npc}paint();continue} // the last save did arrive
+   q.n=q.findIndex(c=>c=='level'||c=='quest');if(q.n<0)q.n=q.length;const v0=JSON.stringify([mode,npc]);q.slice(0,q.n).forEach(press);want=JSON.stringify([mode,npc])!=v0?{mode,npc}:null;paint();tag='keys'+ME+Date.now();
+   must(await db.from('er_runs').upsert({id,data:{...r.data,...S,by:tag},updated_at:new Date().toISOString()}));q.splice(0,q.n);tag='';ready=!!want
   }catch(e){console.error(e);await new Promise(r=>setTimeout(r,2000))}}
   working=false;pull()};
- addEventListener('er-checklist',e=>{const c=e.detail&&e.detail.cmd;if(c=='next'||c=='back'){q.push(c);work()}});
+ addEventListener('er-checklist',e=>{const c=e.detail&&e.detail.cmd;if(/^(next|back|level|quest)$/.test(c)){q.push(c);work()}});
  await pull();maps();
  db.channel('er-obs').on('postgres_changes',{event:'*',schema:'public',table:'er_runs'},pull).on('postgres_changes',{event:'*',schema:'public',table:'er_state'},pull).on('postgres_changes',{event:'*',schema:'public',table:'er_items'},pull).subscribe(s=>{if(s=='SUBSCRIBED')pull()});
  setInterval(pull,10000)}
@@ -601,7 +787,7 @@ let dirty=0,busy=false,timer,base=null,epoch=0;
 // base is the run as last read or saved. Ticks made elsewhere since then (hotkeys, another tab) are kept: only what changed here is put on top.
 const copy=o=>JSON.parse(JSON.stringify(o));
 const merge=(b,m,t)=>{const o={...copy(t)};for(const k of['done','skip']){o[k]={...(t[k]||{})};for(const id of new Set([...Object.keys(b[k]||{}),...Object.keys(m[k]||{})]))if((b[k]||{})[id]!=(m[k]||{})[id]){if((m[k]||{})[id])o[k][id]=m[k][id];else delete o[k][id]}}
- if(m.last!=b.last)o.last=m.last;if(m.at!=b.at){o.at=m.at;o.cur=m.cur}return o};
+ if(JSON.stringify(m.lv)!=JSON.stringify(b.lv))o.lv=m.lv;if(m.last!=b.last)o.last=m.last;if(m.at!=b.at){o.at=m.at;o.cur=m.cur}return o};
 const say=(t,bad)=>{$('save').textContent=t;$('save').classList.toggle('bad',!!bad)};
 const keep=()=>{try{dirty?localStorage.setItem('er-unsaved',JSON.stringify({run,S,base})):localStorage.removeItem('er-unsaved')}catch(e){}};
 function save(){S.at=D[S.cur].first;dirty++;epoch++;keep();say('Saving');clearTimeout(timer);timer=setTimeout(push,250)}
@@ -615,14 +801,17 @@ async function push(){
  }catch(e){console.error(e);say('Not saved yet. Trying again. Your ticks are safe on this device.',1);clearTimeout(timer);timer=setTimeout(push,4000);busy=false;return}
  busy=false;if(dirty)push()}
 const flush=async()=>{clearTimeout(timer);for(let i=0;i<40&&dirty;i++){await push();if(dirty)await new Promise(r=>setTimeout(r,150))}return !dirty};
-async function point(id){must(await db.from('er_state').upsert({id:'current',data:{run:id,size},updated_at:new Date().toISOString()}))}
+async function point(id){must(await db.from('er_state').upsert({id:'current',data:{run:id,size,mode,npc},updated_at:new Date().toISOString()}))}
 
 /* ---------- checklist ---------- */
 function draw(){
  const fo=document.activeElement,fi=fo&&fo.closest('.ed')&&fo.id,fs=fi&&[fo.selectionStart,fo.selectionEnd];
  const every=all.filter(x=>!isG(x)),n=every.filter(x=>S.done[x[0]]).length,miss=every.filter(x=>S.skip[x[0]]&&!S.done[x[0]]).length,up=next(1)[0];
- $('mini').innerHTML=overlay(false);
- $('now').innerHTML=`<p class="dim">You are in</p><h2>${E(area(D[S.cur]))}</h2><p>${up?'Next: '+E(name(up)+(isBuy(up)?', from '+name(by[parent[up[0]]]):'')):ending()}</p><div class="meter"><i style="width:${n/every.length*100}%"></i></div><p class="dim">${n.toLocaleString()} of ${every.length.toLocaleString()} done, ${miss} missed</p>`;
+ const L_=mode=='level'&&plan(),Q_=mode=='quest';$('mini').innerHTML=Q_?questView(false):L_?levelView(false):overlay(false);
+ document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode==(Q_?'quest':L_?'level':'list')));
+ $('lvl').hidden=!L_;$('qst').hidden=!Q_;document.querySelector('.tools').hidden=document.querySelector('.list').hidden=!!(L_||Q_);if(Q_)drawQuest();
+ if(L_)drawLevels();else lvShown='';
+ $('now').innerHTML=`<p class="dim">You are in</p><h2>${E(area(D[S.cur]))}</h2><p>${up?'Next: '+E(name(up)+(isBuy(up)?', from '+who(by[parent[up[0]]]):'')):ending()}</p><div class="meter"><i style="width:${n/every.length*100}%"></i></div><p class="dim">${n.toLocaleString()} of ${every.length.toLocaleString()} done, ${miss} missed</p>`;
  $('runs').innerHTML=runs.map(r=>`<option value="${E(r.id)}">${E(r.data.name||'Run')}</option>`).join('');$('runs').value=run;
  const st=$('nav').scrollTop;
  $('nav').innerHTML=D.map((s,i)=>`<button data-v="${i}" aria-current="${i==view}" class="${nDone(s)==counted(s).length?'full':''}"><span>${E(area(s))}</span><small>${i==S.cur?'Here now':nDone(s)+'/'+counted(s).length}</small></button>`).join('');$('nav').scrollTop=st;
@@ -634,11 +823,55 @@ function draw(){
  `<h2>${E(area(D[view]))}</h2><div class="row"><button id="rename">Rename area</button><button id="additem">Add item</button><button id="addarea">Add area</button>${view==S.cur?(view<D.length-1?'<button class="go" id="move">Move on to next area</button>':''):'<button class="go" id="here">I’m here now</button>'}</div>${[akey(D[view]),'new:'+endOf(view)].includes(editing)?form():''}`;
  $('items').innerHTML=L.slice(0,150).map(x=>{const below=editing=='add:'+x[0]?form():'';if(editing==x[0]||editing=='split:'+x[0])return form();
  if(f=='gone')return `<div class="it"><div style="padding:10px 0"><b>${E(name(x))}</b><small>${E(sub(x))}</small></div><div class="acts"><button data-back="${x[0]}">Put back</button></div></div>`;const on=!!S.done[x[0]],sk=S.skip[x[0]]&&!on,t=sub(x);
- const kd=kind(x),kid=isSub(x),note=kid?(isBuy(x)?'Bought from ':'Drops from ')+name(by[parent[x[0]]]):kd=='loc'?'Location, shown on the map once you get there':kd=='tele'?'Teleport to a Site of Grace':kd=='grace'?'Site of Grace, shown on the map once you get there':'';
+ const kd=kind(x),kid=isSub(x),note=kid?(isBuy(x)?'Bought from ':'Drops from ')+who(by[parent[x[0]]]):kd=='loc'?'Location, shown on the map once you get there':kd=='tele'?'Teleport to a Site of Grace':kd=='grace'?'Site of Grace, shown on the map once you get there':visit(x)?why(x):'';
  const can=!wide&&f=='all',V=D[view],G=can?(kid?V.i:V.i.filter(y=>!isSub(y))):[],k=can?G.indexOf(x):0,one=G.length<2;
   return `<div class="it ${on?'on':''} ${x[4]=='b'?'boss':''} ${kid?'kid':''} ${isG(x)?'grc':''} ${kd=='loc'?'loc':kd=='merch'?'mer':''}" data-id="${x[0]}">${can?`<span class="grip" draggable="${!one}" data-g="${x[0]}" title="Drag to move" aria-hidden="true"></span>`:''}<label><input type="checkbox" id="i${x[0]}" data-r="${x[0]}" ${on?'checked':''}><span><b>${E(name(x))}</b>${note?`<small class="kind">${E(note)}</small>`:''}${t?`<small>${E(t)}</small>`:''}</span></label><div class="acts">${on||isG(x)||kid&&!isBuy(x)?'':`<button data-s="${x[0]}">${sk?'Missed, put back':'Skip for now'}</button>`}${can?`<button class="mv" data-mv="-1:${x[0]}" aria-label="Move ${E(name(x))} up" title="${k||!view?'Move up':'Move to the area above'}" ${(k==0&&(one||!view))?'disabled':''}>↑</button><button class="mv" data-mv="1:${x[0]}" aria-label="Move ${E(name(x))} down" title="${k<G.length-1||view==D.length-1?'Move down':'Move to the area below'}" ${(k==G.length-1&&(one||view==D.length-1))?'disabled':''}>↓</button>`:''}<button data-e="${x[0]}" aria-label="Edit ${E(name(x))}">Edit</button>${MAPS&&!kid?`<a href="?map=${x[0]}" target="er-map" style="color:var(--dim);font-size:15px;padding:10px 8px" aria-label="Map for ${E(name(x))}">Map</a>`:''}</div></div>`+below}).join('')||'<p class="dim" style="padding:20px 0">Nothing here. Change the filter or search to see more.</p>';
  $('undo').disabled=!undo.length;
  if(fi&&$(fi)&&editing){$(fi).focus({preventScroll:true});$(fi).setSelectionRange&&$(fi).setSelectionRange(...fs)}}
+/* ---------- leveling plan ---------- */
+let lvShown='';
+function drawLevels(){
+ const p=plan(),R=lvRows(),k=planKey(),n=lvN(),x=R[n],y=$('lvrows')?$('lvrows').scrollTop:0,fo=document.activeElement&&document.activeElement.id;
+ $('lvl').innerHTML=`<div class="head"><h2>Level ${lvAt()}</h2><div class="row"><select id="lvplan" aria-label="Leveling plan">${Object.keys(PLANS).sort((a,b)=>(a!='int')-(b!='int')||(a<b?-1:1)).map(q=>`<option value="${q}" ${q==k?'selected':''}>${E(PLANS[q].name)}</option>`).join('')}</select><button id="lvback" ${n?'':'disabled'}>Back one</button><button id="lvnext" class="go" ${x?'':'disabled'}>Level up</button></div></div>
+ <p>${x?`Next: ${E(x.s)} ${x.was} to ${x.to}`:'Plan complete'}</p>
+ <div id="lvrows">${R.map((r,i)=>`<div class="it ${i<n?'on':''} ${i==n?'nx':''}"><label><input type="checkbox" id="lv${r.l}" data-lv="${i}" ${i<n?'checked':''} aria-label="Level ${r.l} done"><span><b>Level ${r.l}</b>${r.note?`<small>${E(r.note)}</small>`:''}${r.re?`<small class="kind">Rebirth after this: ${Object.keys(r.re).map(q=>q+' '+r.re[q]).join(', ')}</small>`:''}</span></label><div class="acts"><select id="lvs${r.l}" data-st="${i}" aria-label="Stat for level ${r.l}">${STATS.map(q=>`<option ${q==r.s?'selected':''}>${q}</option>`).join('')}</select><span class="tot ${r.to>99?'bad':''}">${r.to>99?'over 99':r.to}</span><button class="mv" id="lvu${r.l}" data-lm="-1:${i}" ${i?'':'disabled'} aria-label="Move level ${r.l} up" title="Move up">↑</button><button class="mv" id="lvd${r.l}" data-lm="1:${i}" ${i<R.length-1?'':'disabled'} aria-label="Move level ${r.l} down" title="Move down">↓</button></div></div>`).join('')}</div>`;
+ const b=$('lvrows'),c=b.querySelector('.nx')||b.lastElementChild,tag=k+n;if(lvShown!=tag&&c)b.scrollTop=c.offsetTop-b.offsetTop-130;else b.scrollTop=y;lvShown=tag;
+ if(/^lv/.test(fo||'')&&$(fo))$(fo).focus({preventScroll:true})}
+const lvSave=f=>{f();save();draw()};
+// Changing the plan itself: every total after the change works itself out again. The plan is shared by all runs.
+let lvBusy=false,lvTimer;
+const lvPush=async()=>{if(lvBusy||!lvHeld.size)return;lvBusy=true;const k=[...lvHeld][0],d=PLANS[k];
+ try{const g=must(await db.from('er_items').upsert([{id:'level-'+k,data:d}]).select('id,updated_at'))[0];lvVer[k]=Date.parse(g.updated_at);if(PLANS[k]==d)lvHeld.delete(k);lvBusy=false;if(lvHeld.size)lvPush();else say(dirty?'Saving':'All changes saved')}
+ catch(e){console.error(e);lvBusy=false;say('Plan not saved yet. Trying again. Keep this page open.',1);clearTimeout(lvTimer);lvTimer=setTimeout(lvPush,4000)}};
+const lvEdit=f=>{const k=planKey(),rows=PLANS[k].rows.map(r=>[...r]);f(rows);PLANS[k]={...PLANS[k],rows};lvHeld.add(k);say('Saving');draw();clearTimeout(lvTimer);lvTimer=setTimeout(lvPush,300)};
+addEventListener('beforeunload',e=>{if(lvHeld.size)e.preventDefault()});
+$('lvl').onclick=e=>{if(e.target.id=='lvnext')lvSave(()=>lvStep(1));if(e.target.id=='lvback')lvSave(()=>lvStep(-1));
+ const m=e.target.dataset.lm;if(m){const[d,i]=m.split(':').map(Number);lvEdit(l=>l.splice(i+d,0,l.splice(i,1)[0]));$((d<0?'lvu':'lvd')+(plan().from+i+d+1))?.focus({preventScroll:true})}};
+// Ticking a level also ticks every level before it, and unticking one clears it and everything after it.
+$('lvl').onchange=e=>{const i=e.target.dataset.lv;if(e.target.id=='lvplan')return lvSave(()=>setLv(e.target.value));const st=e.target.dataset.st;if(st!=null)return lvEdit(l=>{l[st]=[e.target.value,...l[st].slice(1)]});if(i!=null)lvSave(()=>lvStep((e.target.checked?+i+1:+i)-lvN()))};
+let modeBusy=0;
+/* ---------- NPC quests on the page ---------- */
+let qEdit=null; // the visit whose wording is being edited: {id,n,w}
+function drawQuest(){
+ if(!npc||!visits(npc.q).some(s=>s[0]==npc.v))npc=pickNpc();
+ const fo=document.activeElement&&document.activeElement.id,fs=qEdit&&/^qe/.test(fo||'')&&[document.activeElement.selectionStart,document.activeElement.selectionEnd],[nameQ,steps]=QUESTS[npc.q],here=pickNpc(),KIND={do:'Do this',miss:'Not in your checklist',warn:'Careful'};
+ $('qst').innerHTML=`<div class="head"><h2>${E(nameQ)}</h2><div class="row"><select id="qpick" aria-label="NPC">${QUESTS.map((q,i)=>visits(i).length?`<option value="${i}" ${i==npc.q?'selected':''}>${E(q[0])}</option>`:'').join('')}</select>${here.v!=npc.v?`<button id="qhere">Go to ${E(QUESTS[here.q][0])}</button>`:''}</div></div>
+ <div id="qsteps">${steps.map((s,i)=>{const x=typeof s[0]=='number'&&by[s[0]];if(!x)return typeof s[0]=='number'?'':`<div class="it note ${s[0]}"><div style="padding:10px 0"><small class="kind">${KIND[s[0]]}</small><b>${E(s[1])}</b><small>${E(s[2])}</small></div></div>`;
+  if(qEdit&&qEdit.id==x[0])return `<form class="ed" id="qform"><label>Short reason, shown in the video<input type="text" id="qen" maxlength="110" value="${E(qEdit.n)}"></label><label>Longer explanation, shown in the video for this visit<textarea id="qew" rows="3" maxlength="400">${E(qEdit.w)}</textarea></label><div class="row"><button class="go">Save changes</button><button type="button" id="qcancel">Cancel</button></div></form>`;
+  const on=!!S.done[x[0]];return `<div class="it ${on?'on':''} ${x[0]==npc.v?'nx':''}"><label><input type="checkbox" id="q${x[0]}" data-q="${x[0]}" ${on?'checked':''}><span><b>${E(label(x))}</b>${why(x)?`<small>${E(why(x))}</small>`:''}<small>${E([place(x),area(D[where[x[0]]])].filter(Boolean).join(', '))}</small>${s[3]?`<small class="kind">Worth checking: ${E(s[3])}</small>`:''}</span></label><div class="acts">${x[0]==npc.v?'<span class="dim" style="padding:0 8px">In the video</span>':`<button data-qv="${x[0]}">Show in the video</button>`}<button data-qe="${x[0]}">Edit</button></div></div>`}).join('')}</div>`;
+ if(fo&&/^q/.test(fo)&&$(fo)){$(fo).focus({preventScroll:true});if(fs&&$(fo).setSelectionRange)$(fo).setSelectionRange(...fs)}}
+const setNpc=async n=>{npc=n;modeBusy++;draw();try{await point(run);if(!dirty)say('All changes saved')}catch(e){console.error(e);say('The video did not change. Try again.',1)}modeBusy--};
+$('qst').onchange=e=>{const t=e.target;if(t.id=='qpick'){qEdit=null;return setNpc(pickIn(+t.value))}const id=t.dataset.q;if(id)act(()=>{if(t.checked){tickIt(by[id]);roll()}else untickIt(by[id])}),setNpc(visitOf(by[id]))};
+$('qst').oninput=e=>{if(qEdit){e.stopPropagation(); // the checklist's own edit form listens further up
+ if(e.target.id=='qen')qEdit.n=e.target.value;if(e.target.id=='qew')qEdit.w=e.target.value}};
+$('qst').onclick=e=>{const t=e.target,d=t.dataset;if(t.id=='qhere')setNpc(pickNpc());if(d.qv)setNpc(visitOf(by[d.qv]));if(t.id=='qcancel'){qEdit=null;draw()}
+ if(d.qe){qEdit={id:by[d.qe][0],n:label(by[d.qe]),w:why(by[d.qe])};draw();$('qen').focus()}};
+$('qst').onsubmit=async e=>{e.preventDefault();e.stopPropagation();const x=by[qEdit.id],n=qEdit.n.replace(/\s+/g,' ').trim(),w=qEdit.w.replace(/\s+/g,' ').trim();if(!n)return say('Give it a short reason before saving.',1);
+ const f=qEdit,row={...edits[x[0]],w};if(!QKEEP.has(+x[0])){const o=ed(x);Object.assign(row,{n:npcOf(x)+' - '+n,p:place(x),d:o?o.d||'':[x[3]!=place(x)?x[3]:'',x[2]].filter(Boolean).join('. ')})}
+ await saveRows([[x[0],row]]);if(JSON.stringify((edits[x[0]]||{}).w)==JSON.stringify(w)&&qEdit===f){qEdit=null;draw()}};
+const setMode=async m=>{if(!run||m==mode)return;const was=mode;if(m=='quest')npc=pickNpc();mode=m;qEdit=null;modeBusy++;draw();try{await point(run);if(!dirty)say('All changes saved')}catch(e){console.error(e);say('The video did not switch. Press it again.',1);mode=was;draw()}modeBusy--};
+document.querySelector('.modes').onclick=e=>{const m=e.target.dataset.mode;if(m)setMode(m)};
+const lookMode=async()=>{if(!run||modeBusy)return;try{const st=must(await db.from('er_state').select('data').eq('id','current').maybeSingle());if(!modeBusy&&(okMode(st)!=mode||mode=='quest'&&JSON.stringify(okNpc(st))!=JSON.stringify(npc))){mode=okMode(st);npc=okNpc(st);draw()}}catch(e){}};
 /* ---------- editing text ---------- */
 // editing is an item id, area-<id> (rename), add:<id> (new item below), split:<id> (new area starting here) or new:<id> (new area after).
 let editing=null,draft=null,saving=false;
@@ -714,7 +947,7 @@ $('body').addEventListener('submit',e=>{const f=e.target.closest('.ed');if(!f)re
  go.then(()=>{if(e.submitter)e.submitter.disabled=false})});
 $('body').addEventListener('click',e=>{const x=e.target.dataset.x,id=editing;
  if(x=='cancel')closeEdit();
- if(x=='restore')saveRows([[id,{...(edits[id].x&&{x:1}),...(edits[id].k&&{k:edits[id].k}),...(edits[id].o&&{o:edits[id].o})}]]);
+ if(x=='restore')saveRows([[id,{...(edits[id].x&&{x:1}),...(edits[id].k&&{k:edits[id].k}),...(edits[id].after!=null&&{after:edits[id].after}),...(edits[id].o&&{o:edits[id].o})}]]);
  if(x=='merge')saveRows(mergeRows(id),D[aw[id.slice(5)]].i[0][0]+'');
  if(x=='remove')saveRows([[id,{...edits[id],x:1}],...kidsFor(id).filter(i=>kind(by[i])=='sub').map(i=>[i,{...edits[i],k:'item'}])],D[view].ids.find(k=>k!=id));
  if(x=='add')edit('add:'+id,{});if(x=='split')edit('split:'+id,{});
@@ -733,7 +966,7 @@ function ask(){$('new').hidden=false;$('cancel').hidden=!runs.length;$('rname').
 async function appStart(){
  $('app').hidden=false;let wanted;if(!MAPS)getMaps().then(()=>{if(MAPS){$('tomap').hidden=false;if(run)draw()}});
  try{runs=must(await db.from('er_runs').select('id,data').order('updated_at',{ascending:false}));
-  const st=must(await db.from('er_state').select('data').eq('id','current').maybeSingle());wanted=st&&st.data.run;await loadEdits();size=okSize(st&&st.data.size);$('size').value=size;$('sizeout').textContent=size+'%';
+  const st=must(await db.from('er_state').select('data').eq('id','current').maybeSingle());wanted=st&&st.data.run;mode=okMode(st);npc=okNpc(st);await loadEdits();size=okSize(st&&st.data.size);$('size').value=size;$('sizeout').textContent=size+'%';
  }catch(e){console.error(e);say('Could not reach your saved runs. Trying again.',1);setTimeout(appStart,5000);return}
  let u=null;try{u=JSON.parse(localStorage.getItem('er-unsaved'))}catch(e){}
  const back=u&&runs.find(r=>r.id==u.run);
@@ -742,8 +975,8 @@ async function appStart(){
  const look=async id=>{const e=epoch;let r;try{r=must(await db.from('er_runs').select('id,data').eq('id',id).maybeSingle())}catch(x){return}
   if(!r||r.data.by==ME||e!=epoch)return;const i=runs.findIndex(x=>x.id==id);if(i>=0&&JSON.stringify(runs[i].data)==JSON.stringify(r.data))return;i<0?runs.push(r):runs[i]=r;
   if(id==run){if(!dirty&&!busy){const f=view==S.cur;base=copy(r.data);S=clean(copy(r.data));if(f)view=S.cur;undo=[];draw();if(f)navTo()}}else if(run)draw()};
- setInterval(()=>{if(run&&!dirty&&!busy)look(run)},10000);
- db.channel('er-app').on('postgres_changes',{event:'*',schema:'public',table:'er_runs'},p=>{if(p.new&&p.new.id)look(p.new.id)}).on('postgres_changes',{event:'*',schema:'public',table:'er_items'},async()=>{try{if(await loadEdits()&&run)draw()}catch(e){console.error(e)}}).subscribe()}
+ setInterval(()=>{if(run&&!dirty&&!busy)look(run);lookMode()},10000);
+ db.channel('er-app').on('postgres_changes',{event:'*',schema:'public',table:'er_runs'},p=>{if(p.new&&p.new.id)look(p.new.id)}).on('postgres_changes',{event:'*',schema:'public',table:'er_state'},lookMode).on('postgres_changes',{event:'*',schema:'public',table:'er_items'},async()=>{try{if(await loadEdits()&&run)draw()}catch(e){console.error(e)}}).subscribe()}
 
 $('nav').onclick=e=>{const b=e.target.closest('[data-v]');if(b)go(+b.dataset.v)};
 $('pick').onchange=e=>go(+e.target.value);
@@ -752,7 +985,7 @@ $('items').onclick=e=>{const r=e.target.dataset.s;if(r)act(()=>{const ids=[r,...
 $('head').onclick=e=>{if(e.target.id=='move')act(()=>{D[S.cur].i.forEach(x=>{if(open(x)&&!isG(x))S.skip[x[0]]=1});S.cur++;roll();view=S.cur});
  if(e.target.id=='here')act(()=>{S.cur=view});if(/^(move|here)$/.test(e.target.id))navTo()};
 $('q').oninput=draw;$('show').onchange=draw;
-$('undo').onclick=()=>{if(!undo.length)return;const[o,v]=JSON.parse(undo.pop());S=clean(o);view=aw[v]??where[v]??S.cur;save();draw();navTo()};
+$('undo').onclick=()=>{if(!undo.length)return;const[o,v]=JSON.parse(undo.pop());S=clean({...o,lv:S.lv});view=aw[v]??where[v]??S.cur;save();draw();navTo()};
 $('fresh').onclick=ask;$('cancel').onclick=()=>{$('new').hidden=true};
 $('runs').onchange=async e=>{const id=e.target.value;if(!await flush()){draw();return}
  try{await point(id);if(!await flush())throw Error('unsaved ticks');use(runs.find(r=>r.id==id))}catch(x){console.error(x);say('Could not switch runs. Try again.',1);draw()}};

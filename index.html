@@ -119,7 +119,7 @@ body.obs{background:transparent!important;overflow:hidden;--u:1vw}
 #qst{padding:18px 0}#qsteps{border-top:1px solid var(--line);margin-top:12px}#qsteps .nx{box-shadow:inset 4px 0 var(--acc);padding-left:12px}#qsteps .note{padding-left:40px}#qsteps .note b{font-size:17px;font-weight:400}#qsteps .warn .kind{color:#ffd0c2!important}
 </style></head><body>
 <div id="obs" hidden></div>
-<div id="maped" hidden><aside id="side"><div class="row" style="justify-content:space-between"><h1>Route map</h1><a href="./" style="color:var(--acc)">Checklist</a></div><p id="msave" class="dim" role="status">Loading</p>
+<div id="maped" hidden><aside id="side"><div class="row" style="justify-content:space-between"><h1>Route map</h1><a href="./" style="color:var(--acc)">Checklist</a></div><p id="msave" class="dim" role="status">Loading</p><p><label><input type="checkbox" id="follow" checked> Follow the checklist</label></p>
 <select id="marea" aria-label="Area"></select><input type="search" id="mq" placeholder="Find an item, boss or place" aria-label="Find an item, boss or place">
 <div id="sel"></div><div id="mlist"></div></aside>
 <div id="mwrap"><div id="big"></div><div id="tabs" class="row"></div><div id="prev"><p><label><input type="checkbox" id="prevon" checked> Show what viewers see</label></p><div id="mm"></div></div></div></div>
@@ -472,7 +472,7 @@ function rebuild(){
   L.forEach((a,i)=>a.ids=N[i].map(id=>by[id][0]))}
  L.forEach(a=>a.ids.forEach(id=>{const x=by[id];if((edits[id]||{}).x)gone.push(x);else{a.i.push(x);all.push(x)}}));
  D=L.filter(a=>a.i.length);let n=0;L.forEach(a=>{aw[a.first]=Math.min(n,D.length-1);a.ids.forEach(id=>where[id]=Math.min(n,D.length-1));if(a.i.length)n++});
- parent={};kidsOf={};D.forEach(a=>{let p=null;a.i.forEach(x=>{const k=kind(x);if(p!=null&&(k=='sub'||k=='buy'&&isM(by[p]))){parent[x[0]]=p;(kidsOf[p]=kidsOf[p]||[]).push(x[0])}else if(k!='grace'&&k!='tele')p=x[0]})});
+ parent={};kidsOf={};D.forEach(a=>{let p=null;a.i.forEach(x=>{const k=kind(x);if(p!=null&&(k=='sub'||k=='buy'&&isM(by[p]))){parent[x[0]]=p;(kidsOf[p]=kidsOf[p]||[]).push(x[0])}else if(!isG(x))p=x[0]})});
  adopt();if(run){S.cur=aw[at]??where[at]??0;view=aw[va]??where[va]??S.cur;sync()}return true}
 async function loadEdits(){ // true when something changed. Looks back a minute so no edit slips through.
  const since=seen&&new Date(Date.parse(seen)-60000).toISOString();let top=seen;
@@ -656,8 +656,13 @@ async function mapStart(){
  const preview=()=>{let x=by[sel];if(x&&isG(x)){const i=all.indexOf(x);x=all.slice(i+1).find(stop)}return $('prevon').checked&&x&&pinned(x[0])?x[0]:null};
  const see=()=>{const g=(leg(sel)||[]).pop(),p=g?g[g.length-1]:before(sel);if(!p||!MAPS[p.m])return;big.use(p.m);
   if(g&&g.length>1)big.fitBounds(L.latLngBounds(g.map(P)),{padding:[120,120],maxZoom:.5,animate:false});else big.setView(P(p),Math.max(big.getZoom(),-.5),{animate:false})};
+ // Following the checklist: when what's next on it changes (side buttons in OBS, or ticks on the page), the map goes to that item.
+ // Halfway through a path, a pin move, a drag or typing, it waits (owed) until that's finished. Choosing an item by hand cancels the wait.
+ let owed=false,down=false,late=false;const aim=()=>{const x=next(1)[0];return x?isSub(x)?parent[x[0]]:x[0]:null};let was=aim();
+ const mid=()=>down||!!(tool&&pins[sel]&&(tool!='pin'||pinned(sel)))||document.hasFocus()&&document.activeElement.matches('#lab,#mq');
+ const follow=()=>{if(!owed)return;const id=aim();if(id==null||id==sel||!$('follow').checked){owed=false;draw();return}if(mid())return;$('mq').value='';choose(id)};
  // With a pin already there, clicks on the map do nothing until a tool is chosen.
- const choose=(id,t)=>{sel=id;pt=null;tool=t||(pinned(id)?'':'pin');ar=where[id];see();draw();$('mlist').querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest'})};
+ const choose=(id,t)=>{owed=false;sel=id;pt=null;tool=t||(pinned(id)?'':'pin');ar=where[id];see();draw();$('mlist').querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest'})};
  function draw(){
   lay.clearLayers();const cur=big.which(),p=pins[sel];
   $('maped').classList.toggle('pick',sel!=null&&!!tool);
@@ -675,7 +680,7 @@ async function mapStart(){
     const mk=L.marker(P(o),{draggable:true,icon:end?(isG(by[sel])?way(kind(by[sel])=='loc'?'loc':'grace',30,'sel'):gem('now '+(by[sel][4]=='b'?'boss':''),20)):o.t?way(o.t,32,pt==o.i?'sel':''):icon(`<i class="tick ${pt==o.i?'sel':''}" style="width:14px;height:14px"></i>`,14),zIndexOffset:end?900:500}).addTo(lay);
     mk.on('dragend',()=>{const n=R(mk.getLatLng());change(sel,d=>Object.assign(end?d:d.pts[o.i],n))});
     mk.on('click',()=>{pt=end?null:o.i;draw()})})});
-  panel();mini.show(preview())}
+  panel();mini.show(preview());if(owed)setTimeout(follow,0)}
  function panel(){
   if(sel==null||!by[sel]){$('sel').innerHTML='<p class="dim">Choose an item below, then click the map where it is.</p>';return}
   const p=pins[sel],pn=pinned(sel),x=by[sel],tele=kind(x)=='tele',twin=!pn&&isG(x)&&pinOf(sel),pts=!tele&&p&&p.pts||[],o=pt!=null&&pts[pt],T=(k,l)=>`<button data-t="${k}" aria-pressed="${tool==k}">${l}</button>`;
@@ -683,7 +688,7 @@ async function mapStart(){
    path:pn?'Each click adds a dot after the newest one. The thin white line shows where the path will join the pin. Press Draw path again when you’re done.':'Click along the walk. Each click adds a dot after the newest one. When you reach the item, press End path here.',
    warp:'Click the Site of Grace you warp to. The line starts again from there.'}[tool]??'Click where the way between maps is, then switch maps and carry on from the other end.';
   $('sel').innerHTML=`<h2 style="font-size:23px">${E(name(x))}</h2>${sub(x)?`<p class="dim">${E(sub(x))}</p>`:''}
-  <div id="tools" class="row" style="margin:10px 0;gap:6px">${T('pin',pn?'Move pin':'Place pin')+(tele?'':T('path','Draw path')+Object.keys(WAYS).map(k=>T(k,WAYS[k])).join(''))}</div><p>${help}${tele&&(pn||twin)?' The path starts again from here.':''}</p>
+  <div id="tools" class="row" style="margin:10px 0;gap:6px">${T('pin',pn?'Move pin':'Place pin')+(tele?'':T('path','Draw path')+Object.keys(WAYS).map(k=>T(k,WAYS[k])).join(''))}</div>${owed&&by[aim()]?`<p role="status"><b>The checklist is now on ${E(name(by[aim()]))}. The map goes there when you finish this.</b></p>`:''}<p>${help}${tele&&(pn||twin)?' The path starts again from here.':''}</p>
   ${o?`<div class="ed" style="margin-top:10px;border:1px solid var(--line)"><label>${o.t?WAYS[o.t]+' label, shown in the video':'Path dot '+(pt+1)}${o.t?`<input type="text" id="lab" maxlength="60" value="${E(o.l||'')}" placeholder="Name of the place">`:''}</label><div class="row"><button data-a="del">Delete this dot</button></div></div>`:''}
   <div class="row" style="margin-top:10px;gap:6px">${!pn&&pts.length&&!pts[pts.length-1].t?'<button data-a="end" class="go">End path here</button>':''}${pn||twin?'<button data-a="on" class="go">Draw path to next item</button>':''}${!p&&before(sel)?'<button data-a="same">Same spot as last pin</button>':''}<button data-a="next">Next item</button>${pn?`<button data-a="zoom">${p.z==null?'Use this zoom in video':'Back to automatic zoom'}</button>`:''}${pts.length?'<button data-a="clear">Clear path</button>':''}${pn?'<button data-a="unpin">Remove pin</button>':''}<button data-a="undo" ${undo.length?'':'disabled'}>Undo</button></div>`}
  const back=()=>{const u=undo.pop();if(!u)return;pt=null;const d=JSON.parse(u[1]);if(u[0]!=sel){sel=u[0];ar=where[sel]}change(u[0],o=>{for(const k in o)delete o[k];Object.assign(o,d)},false);const g=(leg(sel)||[]).pop();if(g)big.use(g[0].m);tool=pinned(sel)?(pins[sel].pts&&tool=='path'?'path':''):pins[sel]?'path':'pin';draw()};
@@ -713,7 +718,21 @@ async function mapStart(){
  addEventListener('beforeunload',e=>{if(waiting.size)e.preventDefault()});
  fit(Object.keys(MAPS)[0]);say('All changes saved');
  const want=new URLSearchParams(location.search).get('map'),f0=all.find(x=>x[0]==want)||next(1)[0]||all[0],f=isSub(f0)?by[parent[f0[0]]]:f0;choose(f[0]);if(waiting.size)push();
- db.channel('er-map').on('postgres_changes',{event:'*',schema:'public',table:'er_items'},async()=>{try{if(await loadEdits()&&!document.activeElement.matches('#lab')){if(!by[sel]||isSub(by[sel])){sel=null;pt=null}else if(pt!=null&&!((pins[sel]||{}).pts||[])[pt])pt=null;ar=Math.min(ar,D.length-1);draw()}}catch(e){console.error(e)}}).subscribe()}
+ const typing=()=>document.hasFocus()&&document.activeElement.matches('#lab');
+ const items=async()=>{if(!await loadEdits())return;was=aim();if(typing())return;if(!by[sel]||isSub(by[sel])){sel=null;pt=null}else if(pt!=null&&!((pins[sel]||{}).pts||[])[pt])pt=null;ar=Math.min(ar,D.length-1);if(down)late=true;else draw()};
+ // The run as it is now. Also asked for every 10 seconds, in case a live update is missed.
+ let seq=0;const pull=async()=>{const n=++seq;try{
+  const st=must(await db.from('er_state').select('data').eq('id','current').maybeSingle());if(!st||!st.data.run)return;
+  const r=must(await db.from('er_runs').select('data').eq('id',st.data.run).maybeSingle());await items();if(n!=seq||!r)return;
+  const old=JSON.stringify([S.done,S.skip]);run=st.data.run;S=clean(copy(r.data));const to=aim(),moved=to!=was;was=to;
+  if(moved&&$('follow').checked&&to!=null){owed=to!=sel;if(owed)follow()}
+  if((moved||JSON.stringify([S.done,S.skip])!=old)&&!typing()){if(down)late=true;else draw()}}catch(e){console.error(e)}};
+ try{$('follow').checked=localStorage.getItem('er-map-follow')!='0'}catch(e){}
+ $('follow').onchange=()=>{try{localStorage.setItem('er-map-follow',$('follow').checked?'1':'0')}catch(e){}owed=$('follow').checked;follow()};
+ $('big').addEventListener('pointerdown',e=>{if(e.button==0)down=true},true);for(const t of['pointerup','pointercancel'])addEventListener(t,()=>{if(down){down=false;setTimeout(()=>{if(late&&!down){late=false;draw()}follow()},50)}},true);
+ addEventListener('focusout',()=>setTimeout(follow,50));
+ db.channel('er-map').on('postgres_changes',{event:'*',schema:'public',table:'er_items'},()=>items().catch(console.error)).on('postgres_changes',{event:'*',schema:'public',table:'er_runs'},pull).on('postgres_changes',{event:'*',schema:'public',table:'er_state'},pull).subscribe(s=>{if(s=='SUBSCRIBED')pull()});
+ setInterval(pull,10000)}
 
 // First-time setup: cuts big map pictures into the pieces the site needs, on this computer.
 function setup(){

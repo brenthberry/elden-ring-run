@@ -92,6 +92,13 @@ body.obs{background:transparent!important;overflow:hidden;--u:1vw}
 @media(prefers-reduced-motion:reduce){.ov.got .with span{animation:none}}
 .glab{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;color:#ffe9a8;text-shadow:0 0 3px #06182c,0 0 3px #06182c,0 0 5px #06182c;line-height:1.1}
 .dimg{opacity:.8}
+.it.loc b::before,.star.loc{background:#d9c7a3;clip-path:polygon(0 100%,0 40%,20% 10%,50% 0,80% 10%,100% 40%,100% 100%,68% 100%,68% 55%,50% 42%,32% 55%,32% 100%)}
+.it.mer b::after{content:"Merchant";font-size:14px;margin-left:9px;padding:0 7px;border:1px solid;border-radius:3px;font-weight:400;color:#ffe48a}
+/* Buying from a merchant */
+.ov .buy{margin-top:calc(.35*var(--u))}.ov .buy span{line-height:1.25}.ov .buy .c{color:#fff;font-weight:700}.ov .buy .b{color:#ffe9a8;opacity:.75;text-decoration:line-through}.ov .buy .n{color:#9be8ff;margin-top:calc(.15*var(--u))}
+.ov.bought .fresh{animation:popin .45s both}
+.glab.loc{color:#f0e3c8}.pop{animation:mapin .7s .5s both}@keyframes mapin{0%{opacity:0;scale:2.4}60%{opacity:1;scale:.9}}
+@media(prefers-reduced-motion:reduce){.ov.bought .fresh,.pop{animation:none}}
 </style></head><body>
 <div id="obs" hidden></div>
 <div id="maped" hidden><aside id="side"><div class="row" style="justify-content:space-between"><h1>Route map</h1><a href="./" style="color:var(--acc)">Checklist</a></div><p id="msave" class="dim" role="status">Loading</p>
@@ -285,14 +292,18 @@ const edits={},held=new Set(),evr={};let seen='',fresh=true; // held: moves not 
 const ed=x=>{const e=edits[x[0]];return e&&e.n?e:null};
 const name=x=>ed(x)?ed(x).n:nm(x)[0],place=x=>ed(x)?ed(x).p||'':nm(x)[1]||x[3];
 const sub=x=>{const e=ed(x);if(e)return[e.p,e.d].filter(Boolean).join('. ');const p=nm(x)[1];return[p&&!x[3].includes(p)?p:'',x[3],x[2]].filter(Boolean).join('. ')};
-// Kinds of row (k in the edit row): '' item or boss, sub (comes with the item above it), grace (Site of Grace on the way), tele (teleport to one).
+// Kinds of row (k in the edit row): '' item or boss, sub (drops from the boss above it, or is bought from the merchant above it), merch (merchant), grace (Site of Grace on the way), tele (teleport to one), loc (location on the way).
 // Boss drops and Sites of Grace in the original list start with these kinds. k:'item' turns one back into an ordinary item.
 const SUBS=new Set([61,66,70,90,101,102,107,108,131,141,143,169,174,177,194,200,206,208,209,215,219,224,225,227,235,238,242,245,284,303,325,330,358,364,365,366,377,378,384,385,389,397,400,401,402,403,404,418,419,424,426,427,431,433,460,461,466,503,518,534,544,559,567,570,592,606,637,639,644,645,647,648,657,665,710,711,721,726,735,744,761,773,793,802,803,859,860,862,863,867,869,871,873,881,882,888,893,894,901,904,905,906,907,911,918,921,926,940,942,951,952,959,966,981,989,1030,1042,1044,1050,1051,1053,1056,1057,1058,1059,1072,1074,1121,1122,1123,1131,1132,1137,1161,1162,1168,1169,1174,1175,1182,1185,1190,1196,1198,1201,1207,1209,1210,1211,1212,1226,1231,1240,1259,1267,1283,1284,1285,1286,1287,1298,1299,1335,1340,1358,1359,1360,1361,1381,1394,1405,1415,1435,1440,1442,1444,1452,1453,1460,1461,1462,1463,1464,1474,1475,1480,1500,1501,1502,1503,1504,1512,1520,1528,1529,1534,1535,1536,1537,1538,1541,1546,1547,1554,1555,1556,1557,1558,1562,1563,1571,1574,1579,1580,1581,1582,1583,1588,1592,1595,1596,1597,1599,1600,1612,1614,1630,1645,1646,1678,1707,1708,1727,1728,1729,1730,1731,1732,1755,1756,1757,1758,1759]),GRACES=new Set([32,156,1398,1399]);
-const kind=x=>{const k=(edits[x[0]]||{}).k;return k?(k=='item'?'':k):SUBS.has(+x[0])?'sub':GRACES.has(+x[0])?'grace':''};
-const isG=x=>/^(grace|tele)$/.test(kind(x)),isSub=x=>parent[x[0]]!=null; // a sub with nothing above it in its area counts as an ordinary item
+// Merchants added to the original list: [id, name, place, first thing bought there]. Each goes right above that first thing. BUYS is everything bought; it counts as bought only while a merchant is above it.
+const MERCH=[[3001,"Merchant Kale","Church of Elleh",52],[3002,"Nomadic Merchant","West Limgrave",68],[3003,"Nomadic Merchant","North Limgrave",103],[3004,"Brother Corhyn","Roundtable Hold",115],[3005,"Twin Maiden Husks","Roundtable Hold",120],[3006,"Patches","Murkwater Cave",149],[3007,"Nomadic Merchant","East Limgrave",153],[3008,"Nomadic Merchant","Weeping Peninsula",184],[3009,"Isolated Merchant","Weeping Peninsula",221],[3010,"Knight Bernahl","Warmaster's Shack",239],[3011,"Nomadic Merchant","South Liurnia",309],[3012,"Hermit Merchant","Ainsel River",354],[3013,"Nomadic Merchant","North Liurnia",487],[3014,"Abandoned Merchant","Siofra River",509],[3015,"Isolated Merchant","Main Academy Gate",572],[3016,"Nomadic Merchant","South Caelid",754],[3017,"Enia","Roundtable Hold",776],[3018,"Twin Maiden Husks","Roundtable Hold",786],[3019,"Isolated Merchant","Dragonsbarrow",898],[3020,"Nomadic Merchant","Mt. Gelmir",1039],[3021,"Nomadic Merchant","Altus Plateau",1144],[3022,"Hermit Merchant","Leyndell, Capital Outskirts",1265],[3023,"Nomadic Merchant","Mountaintops",1469],[3024,"Thiollier","Pillar Path Cross",1833],[3025,"Enia","Roundtable Hold",1926],[3026,"Count Ymir","Cathedral of Manus Metyr",2069],[3027,"Count Ymir","Cathedral of Manus Metyr",2083],[3028,"Enia","Roundtable Hold",2122],[3029,"Count Ymir","Cathedral of Manus Metyr",2201],[3030,"Enia","Roundtable Hold",2238],[3031,"Enia","Roundtable Hold",2325]],MBEF=Object.fromEntries(MERCH.map(m=>[m[3],m])),MFIRST=Object.fromEntries(MERCH.map(m=>[m[0],m[3]]));
+const MERCHS=new Set([...MERCH.map(m=>m[0]),9,450,521,529,784,1126]),BUYS=new Set([52,53,54,55,56,57,58,68,103,104,115,116,120,149,150,153,154,184,221,239,240,309,354,355,487,509,510,511,572,754,755,776,777,786,898,899,1039,1144,1265,1469,1833,1926,1927,1928,1929,2069,2083,2084,2122,2123,2124,2125,2201,2238,2239,2240,2241,2325,2326,2327,2328,10,11,451,522,523,524,525,530,785,1127]);
+const kind=x=>{const k=(edits[x[0]]||{}).k;return k?(k=='item'?'':k):SUBS.has(+x[0])?'sub':GRACES.has(+x[0])?'grace':MERCHS.has(+x[0])?'merch':BUYS.has(+x[0])?'buy':''};
+const isM=x=>kind(x)=='merch',isBuy=x=>isSub(x)&&isM(by[parent[x[0]]]),formKind=x=>kind(x)!='buy'?kind(x):isSub(x)?'sub':'';
+const isG=x=>/^(grace|tele|loc)$/.test(kind(x)),isSub=x=>parent[x[0]]!=null; // a sub with nothing above it in its area counts as an ordinary item
 let parent={},kidsOf={};
 const stop=x=>!isG(x)&&!isSub(x),kidsFor=id=>kidsOf[id]||[];
-const PRE=/^\W*(unlock|discover|find|found|rest at|teleport|warp|travel)(ed)?(\s+to)?\b[\s:\-]*/i;
+const PRE=/^\W*(unlock|discover|reach|visit|enter|find|found|rest at|teleport|warp|travel)(ed)?(\s+to)?\b[\s:\-]*/i;
 const graceName=x=>name(x).replace(PRE,'').replace(/[\s(,\-]*\bsite of grace\b.*$/i,'').trim()||name(x);
 const norm=x=>graceName(x).toLowerCase().replace(/^the /,'').replace(/[^a-z0-9]+/g,' ').trim();
 const akey=s=>'area-'+s.first,area=s=>(edits[akey(s)]||{}).n||s.s;
@@ -306,44 +317,57 @@ function rebuild(){
  const L=[];by={};all=[];gone=[];where={};aw={};home={};
  const put=(x,name)=>{const id=x[0],e=edits[id]||{},brk=(edits['area-'+id]||{}).brk;by[id]=x;
   if(name||brk||!L.length)L.push({s:name||'New area',first:id,brk:!name&&!!brk,i:[],ids:[]});
+  const mb=MBEF[id];if(mb)put([mb[0],mb[1],'',mb[2],'']);
   const a=L[L.length-1];a.ids.push(id);a.tail=id;home[id]=a.first;
   (kids[id]||[]).forEach(k=>put([k,edits[k].n,'','','']))};
  BASE.forEach(s=>s.i.forEach((x,i)=>put(x,i?null:s.s)));
  const own={};L.forEach((a,i)=>{const o=(edits[akey(a)]||{}).o;if(Array.isArray(o)){a.o=o;o.forEach(id=>{if(by[id])own[id]=i})}});
  if(L.some(a=>a.o)){const N=L.map((a,i)=>a.o?[...new Set(a.o.map(String))].filter(id=>own[id]===i):[]),at={};N.forEach((l,i)=>l.forEach(id=>at[id]=i));
-  L.forEach((a,i)=>a.ids.forEach(q=>{const id=String(q),af=(edits[id]||{}).after,to=af!=null&&at[af];if(own[id]!=null)return;
+  L.forEach((a,i)=>a.ids.forEach(q=>{const id=String(q),af=(edits[id]||{}).after,to=af!=null&&at[af];if(own[id]!=null)return;const f=MFIRST[id];if(f&&own[f]!=null){const l=N[own[f]];l.splice(l.indexOf(String(f)),0,id);at[id]=own[f];return}
    if(af==null||to==null||to===false){N[i].push(id);at[id]=i;return}
    const l=N[to];let k=l.indexOf(String(af))+1;while(k<l.length&&own[l[k]]==null&&(edits[l[k]]||{}).after!=null)k++;l.splice(k,0,id);at[id]=to}));
   L.forEach((a,i)=>a.ids=N[i].map(id=>by[id][0]))}
  L.forEach(a=>a.ids.forEach(id=>{const x=by[id];if((edits[id]||{}).x)gone.push(x);else{a.i.push(x);all.push(x)}}));
  D=L.filter(a=>a.i.length);let n=0;L.forEach(a=>{aw[a.first]=Math.min(n,D.length-1);a.ids.forEach(id=>where[id]=Math.min(n,D.length-1));if(a.i.length)n++});
- parent={};kidsOf={};D.forEach(a=>{let p=null;a.i.forEach(x=>{const k=kind(x);if(k=='sub'&&p!=null){parent[x[0]]=p;(kidsOf[p]=kidsOf[p]||[]).push(x[0])}else if(k!='grace'&&k!='tele')p=x[0]})});
- if(run){S.cur=aw[at]??where[at]??0;view=aw[va]??where[va]??S.cur}return true}
+ parent={};kidsOf={};D.forEach(a=>{let p=null;a.i.forEach(x=>{const k=kind(x);if(p!=null&&(k=='sub'||k=='buy'&&isM(by[p]))){parent[x[0]]=p;(kidsOf[p]=kidsOf[p]||[]).push(x[0])}else if(k!='grace'&&k!='tele')p=x[0]})});
+ adopt();if(run){S.cur=aw[at]??where[at]??0;view=aw[va]??where[va]??S.cur;sync()}return true}
 async function loadEdits(){ // true when something changed. Looks back a minute so no edit slips through.
  const since=seen&&new Date(Date.parse(seen)-60000).toISOString();let top=seen;
  for(let from=0;;from+=1000){let q=db.from('er_items').select('id,data,updated_at').order('id').range(from,from+999);if(since)q=q.gte('updated_at',since);
   const rows=must(await q);rows.forEach(r=>{take(r);if(!top||Date.parse(r.updated_at)>Date.parse(top))top=r.updated_at});if(rows.length<1000)break}
- seen=top;const m=mapFresh;mapFresh=false;return rebuild()||m}
+ seen=top;const m=mapFresh;mapFresh=false;if(m)adopt();return rebuild()||m}
 let size=70;const okSize=n=>n>=40&&n<=100?+n:70;
 let db,S=blank(),run=null,runs=[],view=0,undo=[];
 const open=x=>!S.done[x[0]]&&!S.skip[x[0]],counted=s=>s.i.filter(x=>!isG(x)),nDone=s=>counted(s).filter(x=>S.done[x[0]]).length;
-const next=n=>{const o=[];for(let i=S.cur;i<D.length&&o.length<n;i++)for(const x of D[i].i)if(open(x)&&!isG(x)&&!(isSub(x)&&open(by[parent[x[0]]]))&&o.length<n)o.push(x);return o};
-// Ticking an item also ticks what comes with it, and the Sites of Grace passed on the way. All get the same time, so one press of back undoes them together.
+// What the next button ticks, in order. A merchant is left out while it has things to buy: those come one by one and the merchant follows by itself.
+const next=n=>{const o=[];for(let i=S.cur;i<D.length&&o.length<n;i++)for(const x of D[i].i)if(open(x)&&!isG(x)&&(isBuy(x)||!(isSub(x)&&open(by[parent[x[0]]])))&&!(isM(x)&&kidsFor(x[0]).length)&&o.length<n)o.push(x);return o};
+// A merchant is done when everything bought there is done, and missed when all that's left was skipped.
+const sync=()=>{for(const p in kidsOf)if(isM(by[p])){const k=kidsOf[p],d=k.filter(i=>S.done[i]);
+ if(d.length==k.length){if(!S.done[p])S.done[p]=Math.max(...d.map(i=>+S.done[i]||1));delete S.skip[p]}else{delete S.done[p];if(k.some(i=>open(by[i])))delete S.skip[p];else S.skip[p]=1}}};
+// Ticking an item also ticks what it drops, and the Sites of Grace and locations passed on the way. All get the same time, so one press of back undoes them together.
 const tickIt=x=>{const t=Math.max(Date.now(),1+Math.max(0,...Object.values(S.done).map(Number).filter(isFinite))),put=id=>{if(!S.done[id]){S.done[id]=t;delete S.skip[id]}};
- put(x[0]);kidsFor(x[0]).forEach(put);if(stop(x))for(let i=all.indexOf(x)-1;i>=0&&!stop(all[i]);i--)if(isG(all[i]))put(all[i][0]);if(!isG(x))S.last=x[0]};
+ put(x[0]);kidsFor(x[0]).forEach(put);
+ // Graces and locations belong to the first item after them, or to the next one when that item was skipped.
+ const h=isBuy(x)?by[parent[x[0]]]:x;let got=false;if(stop(h))for(let i=all.indexOf(h)-1;i>=0;i--){const y=all[i];if(isG(y)){put(y[0]);got=true}else if(stop(y)&&(got||!S.skip[y[0]]||where[y[0]]!=where[h[0]]))break}
+ if(!isG(x))S.last=x[0];sync()};
 const lastTicked=()=>{let b=null;for(const x of all)if(S.done[x[0]]&&!isG(x)&&(!b||S.done[x[0]]>S.done[b[0]]))b=x;return b}; // the main item of the latest press comes first in the list
-const untickIt=x=>{delete S.done[x[0]];kidsFor(x[0]).forEach(id=>delete S.done[id]);if(S.last==x[0]){const l=lastTicked();S.last=l?l[0]:0}};
+const untickIt=x=>{delete S.done[x[0]];kidsFor(x[0]).forEach(id=>delete S.done[id]);sync();if(S.last==x[0]){const l=lastTicked();S.last=l?l[0]:0}};
 // A run remembers its area by that area's first item (at), so added areas don't shift it.
-const clean=d=>{const s={...blank(),...d},b=BASE[s.cur]||BASE[0];s.cur=aw[s.at]??where[s.at]??aw[b.i[0][0]]??0;s.at=D[s.cur].first;return s};
+const clean=d=>{const s={...blank(),...d},b=BASE[s.cur]||BASE[0];s.cur=aw[s.at]??where[s.at]??aw[b.i[0][0]]??0;s.at=D[s.cur].first;const was=S;S=s;sync();S=was;return s};
 const must=r=>{if(r.error)throw r.error;return r.data};
 
 const ending=()=>all.every(x=>isG(x)||S.done[x[0]])?'Run complete':'Missed items left';
 function overlay(flash){
- const s=D[S.cur],up=next(3),g=S.done[S.last]&&by[S.last];
+ const s=D[S.cur],todo=next(60),up=[];for(const y of todo){const t=isBuy(y)?by[parent[y[0]]]:y;if(!up.includes(t))up.push(t);if(up.length==3)break}
+ let g=S.done[S.last]&&by[S.last];const shopping=g&&isBuy(g)&&!S.done[parent[g[0]]]&&up[0]&&up[0][0]==parent[g[0]]; // partway through a merchant
+ if(g&&isBuy(g)){if(S.done[parent[g[0]]])g=by[parent[g[0]]];else{g=null;for(const y of all)if(stop(y)&&S.done[y[0]]&&(!g||S.done[y[0]]>S.done[g[0]]))g=y}}
+ // What to buy from the merchant viewers are at: six lines at most, following the one that's next.
+ const buying=m=>{const k=kidsFor(m[0]).filter(id=>!S.skip[id]),n=k.findIndex(id=>!S.done[id]),at=Math.max(0,Math.min(n-2,k.length-6)),d=k.filter(id=>S.done[id]).length;
+  return `<div class="buy">${k.slice(at,at+6).map(id=>`<span class="cut ${S.done[id]?'b':id==k[n]?'c':''} ${shopping&&id==S.last?'fresh':''}">${E(name(by[id]))}</span>`).join('')}${k.length>1?`<span class="n">${d} of ${k.length} bought</span>`:''}</div>`};
  // What came with the item just ticked pops in under it.
  const extra=x=>{const k=kidsFor(x[0]).filter(id=>S.done[id]).map(id=>by[id]);return k.length?`<div class="with">${k.slice(0,k.length>5?4:5).map((y,i)=>`<span class="cut" style="--i:${i}">${E(name(y))}</span>`).join('')}${k.length>5?`<span style="--i:4">and ${k.length-4} more</span>`:''}</div>`:''};
- const li=(x,c)=>`<li class="${c}"><div class="cut">${E(name(x))}</div>${c!='done'&&place(x)?`<span class="cut">${E(place(x))}</span>`:''}${c=='done'?extra(x):''}</li>`;
- return `<div class="ov ${flash?'got':''}"><div class="sec">${E(area(s))}</div><ul>${g?li(g,'done'):''}${up.map((x,i)=>li(x,i?'':'now')).join('')||`<li class="now">${ending()}</li>`}</ul><div class="num">${nDone(s)} of ${counted(s).length}</div></div>`}
+ const li=(x,c)=>`<li class="${c}"><div class="cut">${E(name(x))}</div>${c!='done'&&place(x)?`<span class="cut">${E(place(x))}</span>`:''}${c=='done'?extra(x):c=='now'&&isM(x)&&kidsFor(x[0]).length?buying(x):''}</li>`;
+ return `<div class="ov ${flash?shopping?'bought':'got':''}"><div class="sec">${E(area(s))}</div><ul>${g?li(g,'done'):''}${up.map((x,i)=>li(x,i?'':'now')).join('')||`<li class="now">${ending()}</li>`}</ul><div class="num">${nDone(s)} of ${counted(s).length}</div></div>`}
 
 /* ---------- route map ---------- */
 // Map rows live in er_items as map-<item id>: {m map, x, y, z zoom override, pts:[{m,x,y,t,l}]}. x and y are pixels on the full-size map image.
@@ -361,7 +385,11 @@ const leaflet=async()=>{if(window.L)return;const b='https://cdn.jsdelivr.net/npm
 const P=p=>[-p.y,p.x],sameSpot=(a,b)=>a.m==b.m&&a.x==b.x&&a.y==b.y;
 // The stretches of route to an item, one per map piece. Each point keeps i, its place in pts (-1 start, null the item).
 // Teleports, and a Site of Grace listed twice, use the pin of the same-named grace when they have none of their own.
-const pinOf=id=>{const x=by[id];if(pinned(id)||!x||!isG(x))return pinned(id);const n=norm(x),t=all.find(y=>y!=x&&isG(y)&&pinned(y[0])&&norm(y)==n);return t?pins[t[0]]:null};
+const pinOf=id=>{const x=by[id];if(pinned(id)||!x||!isG(x))return pinned(id);const n=norm(x),lo=kind(x)=='loc',t=all.find(y=>y!=x&&isG(y)&&(kind(y)=='loc')==lo&&pinned(y[0])&&norm(y)==n);return t?pins[t[0]]:null};
+// A merchant with no pin of its own starts with the pin and path of the first thing bought there.
+function adopt(){for(const p in kidsOf)if(isM(by[p])&&!ver[p]&&!waiting.has(String(p))){const k=kidsOf[p].find(i=>pinned(i));if(k!=null)pins[p]=JSON.parse(JSON.stringify(pins[k]));else delete pins[p]}}
+// Sites of Grace and locations reached so far in this run, one per spot.
+const found=mid=>{const seen=new Set(),o=[];for(const x of all)if(isG(x)&&S.done[x[0]]){const p=pinOf(x[0]);if(!p||p.m!=mid)continue;const loc=kind(x)=='loc',key=loc+'|'+p.x+','+p.y;if(!seen.has(key)){seen.add(key);o.push({x:p.x,y:p.y,m:p.m,l:graceName(x),a:loc?'loc':'grace',key})}}return o};
 const prior=id=>{for(let i=all.findIndex(x=>x[0]==id)-1;i>=0;i--)if(!isSub(all[i])){const p=pinOf(all[i][0]);if(p)return p}return null};
 const pieces=L=>{const segs=[];for(const q of L){const g=segs[segs.length-1];if(!g||q.t=='warp'||g[0].m!=q.m)segs.push([q]);else g.push(q)}const out=segs.filter(g=>MAPS[g[0].m]);return out.length?out:null};
 const points=id=>kind(by[id])=='tele'?[]:((pins[id]||{}).pts||[]);
@@ -371,10 +399,10 @@ function leg(id){
  const prev=kind(by[id])!='tele'&&prior(id);if(prev&&L[0].t!='warp'&&prev.m==L[0].m)L.unshift({m:prev.m,x:prev.x,y:prev.y,i:-1});
  return pieces(L)}
 // The whole way to an item from the last pinned item, straight through any Sites of Grace between them.
-function trip(id){
+function trip(id){ // graces and locations bend the path, but their icons wait until they're reached
  const rows=[];let start=null;for(let i=all.findIndex(x=>x[0]==id)-1;i>=0;i--){const y=all[i];if(isSub(y))continue;if(isG(y))rows.unshift(y);else if(pinned(y[0])){start=pinned(y[0]);break}}
  const L=start?[{m:start.m,x:start.x,y:start.y,i:-1}]:[],add=q=>L.push({...q,i:-2});
- for(const y of rows){points(y[0]).forEach(add);const p=pinOf(y[0]);if(p)add({m:p.m,x:p.x,y:p.y,l:graceName(y),g:1,t:kind(y)=='tele'?'warp':'grace'})}
+ for(const y of rows){points(y[0]).forEach(add);const p=pinOf(y[0]);if(p)add({m:p.m,x:p.x,y:p.y,l:graceName(y),g:1,t:kind(y)=='tele'?'warp':'dot'})}
  points(id).forEach(add);const p=pins[id];L.push({m:p.m,x:p.x,y:p.y,i:null});
  if(start&&L[1].m!=start.m)L.shift();return pieces(L)}
 // What viewers see: only the stretch after the last warp.
@@ -385,7 +413,8 @@ const ART={warp:'<path d="M12 1c2 6 4 8 10 11-6 3-8 5-10 11C10 17 8 15 2 12 8 9 
  portal:'<circle cx="12" cy="12" r="10.5" fill="#0f2c4d" stroke="#7be0ff" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="#9be8ff" stroke="#fff" stroke-width="2"/>',
  coffin:'<circle cx="12" cy="12" r="10.5" fill="#0f2c4d" stroke="#7be0ff" stroke-width="2"/><path d="m9.5 5h5l2 4-2 10h-5l-2-10Z" fill="#cfe6f8" stroke="#06182c"/>'};
 ART.grace=ART.warp;
-const named=(q,s)=>icon(`<i class="way" style="width:${s}px;height:${s}px"><svg viewBox="0 0 24 24">${ART.grace}</svg></i><b class="glab" style="font-size:${Math.max(11,s*.5)}px">${E(q.l||'')}</b>`,s);
+ART.loc='<path d="M3 22V11C3 5 7 2 12 2s9 3 9 9v11Z" fill="#d9c7a3" stroke="#1d1206" stroke-width="1.8"/><path d="M8 22v-9c0-3 1.7-5 4-5s4 2 4 5v9Z" fill="#1d1206"/>';
+const named=(q,s,lab,c='')=>icon(`<i class="way ${c}" style="width:${s}px;height:${s}px"><svg viewBox="0 0 24 24">${ART[q.a]}</svg></i>${lab?`<b class="glab ${q.a} ${c}" style="font-size:${labSize(s)}px">${E(q.l||'')}</b>`:''}`,s),labSize=s=>Math.max(11,s*.52);
 const WAYS={warp:'Warp',down:'Way down',up:'Way up',portal:'Portal',coffin:'Coffin'};
 const icon=(html,s)=>L.divIcon({className:'',iconSize:[s,s],html});
 const gem=(c,s)=>icon(`<i class="gem ${c}" style="width:${s}px;height:${s}px"></i>`,s);
@@ -404,22 +433,28 @@ const trail=(g,layer,s=1)=>{const ll=g.map(P);if(ll.length<2)return;
 function miniMap(el){
  el.innerHTML='<div class="mbox"><div><div class="mv" style="height:100%"></div><div class="mcap"></div></div></div>';
  const box=el.querySelector('.mv'),cap=el.querySelector('.mcap'),m=makeMap(box,{zoomControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,touchZoom:false,inertia:false}),lay=L.layerGroup().addTo(m);
- let at='',timer,fade,first=true;m.setView([0,0],-3);
+ let at='',timer,fade,first=true,shownIcons=null;m.setView([0,0],-3);
  const paint=(id,g,n,of,jump)=>{
   const k=Math.max(.6,box.clientHeight/340),p=pins[isSub(by[id])?parent[id]:id],mid=g[0].m,b=L.latLngBounds(g.map(P)),end=g[g.length-1];
   const go=()=>{lay.clearLayers();m.invalidateSize({animate:false});const moved=m.which()!=mid;m.use(mid);
-   trail(g,lay,k);const spot=new Set(g.filter(q=>q.g).map(q=>q.x+','+q.y));
-   D[where[id]].i.forEach(x=>{const q=isSub(x)?null:pinOf(x[0]);if(!q||q.m!=mid||x[0]==id||sameSpot(q,p)||spot.has(q.x+','+q.y))return;spot.add(q.x+','+q.y);L.marker(P(q),{icon:isG(x)?way('grace',17*k,'dimg'):gem((S.done[x[0]]?'done ':'')+(x[4]=='b'?'boss':''),11*k),interactive:false}).addTo(lay)});
-   g.forEach(q=>{if(q.t)L.marker(P(q),{icon:q.t=='grace'?named(q,27*k):way(q.t,34*k),interactive:false,zIndexOffset:500}).addTo(lay)});
-   if(end.i==null)L.marker(P(end),{icon:gem('now '+(by[id]&&by[id][4]=='b'?'boss':''),20*k),interactive:false,zIndexOffset:900}).addTo(lay);
    const pad=44*k;let z=m.getBoundsZoom(b,false,L.point(pad*2,pad*2+30*k));if(!isFinite(z)||z>CAP)z=CAP;if(p.z!=null&&end.i==null)z=p.z;
    const c=m.unproject(m.project(b.getCenter(),z).add([0,14*k]),z);
+   trail(g,lay,k);const warps=g.filter(q=>WAYS[q.t]);
+   warps.forEach(q=>L.marker(P(q),{icon:way(q.t,34*k),interactive:false,zIndexOffset:500}).addTo(lay));
+   // Icons stay once reached. A name is left off where it would cover another icon or name; the nearest to the goal go first.
+   const near=q=>(q.x-p.x)**2+(q.y-p.y)**2,F=found(mid).filter(q=>!(q.a=='grace'&&warps.some(w=>w.t=='warp'&&w.x==q.x&&w.y==q.y))).sort((u,v)=>near(u)-near(v)),sz=25*k,fs=labSize(sz);
+   const px=q=>m.project(P(q),z),sq=(q,r)=>{const o=px(q);return[o.x-r,o.y-r,o.x+r,o.y+r]},hit=(u,v)=>u[0]<v[2]&&v[0]<u[2]&&u[1]<v[3]&&v[1]<u[3];
+   const taken=[...F.map(q=>sq(q,sz*.4)),...(end.i==null?[sq(end,15*k)]:[]),...warps.map(q=>sq(q,17*k))],now=new Set();
+   F.forEach((q,i)=>{const o=px(q),w=q.l.length*fs*.29+2,box=[o.x-w,o.y+sz/2,o.x+w,o.y+sz/2+fs*1.15],lab=!taken.some((t,j)=>j!=i&&hit(t,box));if(lab)taken.push(box);const key=mid+q.key;now.add(key);
+    L.marker(P(q),{icon:named(q,sz,lab,shownIcons&&!shownIcons.has(key)?'pop':''),interactive:false,zIndexOffset:400}).addTo(lay)});
+   shownIcons=new Set([...(shownIcons||[]),...now]);for(const q of shownIcons)if(q.startsWith(mid)&&!now.has(q))shownIcons.delete(q);
+   if(end.i==null)L.marker(P(end),{icon:gem('now '+(by[id]&&by[id][4]=='b'?'boss':''),20*k),interactive:false,zIndexOffset:900}).addTo(lay);
    if(jump||moved)m.setView(c,z,{animate:false});else m.flyTo(c,z,{duration:1.6});
    const w=g[0].t=='warp'?g[0]:null,out=end.t?end:null;
    cap.textContent=w?'Warp to '+(w.l||MAPS[mid].name):out?(out.l||WAYS[out.t]):MAPS[mid].name;el.classList.add('show')};
   clearTimeout(fade);const cut=jump||m.which()!=mid||g[0].t=='warp';
   if(first||!cut){first=false;go()}else{el.classList.remove('show');jump=true;fade=setTimeout(go,420)}};
- return{map:m,show(id,force){const s=id&&shown(id),key=JSON.stringify([id,s,s&&(pins[id]||{}).z,s&&D[where[id]].i.map(x=>[isSub(x)?0:pinOf(x[0]),!!S.done[x[0]]])]);if(key==at&&!force)return;const same=at&&JSON.parse(at)[0]==id;at=key;
+ return{map:m,show(id,force){if(id!=null&&by[id]&&isSub(by[id]))id=parent[id];const s=id&&shown(id),key=JSON.stringify([id,s,s&&(pins[id]||{}).z,s&&[...new Set(s.map(g=>g[0].m))].map(found)]);if(key==at&&!force)return;const same=at&&JSON.parse(at)[0]==id;at=key;
   clearInterval(timer);if(!s||!s.length){clearTimeout(fade);el.classList.remove('show');first=true;return}
   let n=0;paint(id,s[0],0,s.length,same||force);if(s.length>1)timer=setInterval(()=>{n=(n+1)%s.length;paint(id,s[n],n,s.length,true)},7000)}}}
 
@@ -455,22 +490,22 @@ async function mapStart(){
   $('tabs').innerHTML=Object.keys(MAPS).map(k=>`<button data-m="${E(k)}" aria-pressed="${k==cur}">${E(MAPS[k].name)}</button>`).join('');
   $('marea').innerHTML=D.map((s,i)=>`<option value="${i}">${E(area(s))} (${spots(s.i).filter(x=>pinOf(x[0])).length}/${spots(s.i).length} pinned)</option>`).join('');$('marea').value=ar;
   const q=$('mq').value.trim().toLowerCase(),LS=spots(q?all.filter(x=>(name(x)+' '+sub(x)).toLowerCase().includes(q)):D[ar].i).slice(0,150);
-  $('mlist').innerHTML=LS.map(x=>`<button data-i="${x[0]}" aria-current="${x[0]==sel}"><span>${isG(x)?'<i class="star"></i>':''}${E(name(x))}${kind(x)=='tele'?'<br><small>Teleport</small>':place(x)?`<br><small>${E(place(x))}</small>`:''}</span><small>${pinned(x[0])?'Pinned':isG(x)&&pinOf(x[0])?'Same grace':pins[x[0]]?'Path only':'No pin'}</small></button>`).join('')||'<p class="dim" style="padding:12px 0">Nothing found.</p>';
-  LS.forEach(x=>{const o=pins[x[0]];if(o&&o.m==cur&&x[0]!=sel)L.marker(P(o),{icon:isG(x)?way('grace',22):gem(x[4]=='b'?'boss':'',13),title:name(x)}).on('click',()=>choose(x[0])).addTo(lay)});
+  $('mlist').innerHTML=LS.map(x=>`<button data-i="${x[0]}" aria-current="${x[0]==sel}"><span>${isG(x)?`<i class="star ${kind(x)}"></i>`:''}${E(name(x))}${kind(x)=='tele'?'<br><small>Teleport</small>':place(x)?`<br><small>${E(place(x))}</small>`:''}</span><small>${pinned(x[0])?'Pinned':isG(x)&&pinOf(x[0])?'Same place':pins[x[0]]?'Path only':'No pin'}</small></button>`).join('')||'<p class="dim" style="padding:12px 0">Nothing found.</p>';
+  LS.forEach(x=>{const o=pins[x[0]];if(o&&o.m==cur&&x[0]!=sel)L.marker(P(o),{icon:isG(x)?way(kind(x)=='loc'?'loc':'grace',22):gem(x[4]=='b'?'boss':'',13),title:name(x)}).on('click',()=>choose(x[0])).addTo(lay)});
   if(sel!=null)(leg(sel)||[]).forEach(g=>{if(g[0].m!=cur)return;
    // While drawing towards a pin, the last stretch is only a thin guide, so the path visibly grows from the newest dot.
    const n=g.length,loose=tool=='path'&&n>1&&g[n-1].i==null&&g[n-2].i>=0;trail(loose?g.slice(0,-1):g,lay);
    if(loose)L.polyline([P(g[n-2]),P(g[n-1])],{color:'#fff',weight:2,opacity:.75,dashArray:'4 8',interactive:false}).addTo(lay);
    for(let i=1;i<g.length;i++)L.polyline([P(g[i-1]),P(g[i])],{weight:18,opacity:0}).on('click',e=>{if(tool)return;L.DomEvent.stop(e);const at=g[i].i==null?((pins[sel]||{}).pts||[]).length:g[i].i;change(sel,d=>(d.pts=d.pts||[]).splice(at,0,R(e.latlng)))}).addTo(lay);
    g.forEach(o=>{if(o.i===-1)return;const end=o.i==null;
-    const mk=L.marker(P(o),{draggable:true,icon:end?(isG(by[sel])?way('grace',30,'sel'):gem('now '+(by[sel][4]=='b'?'boss':''),20)):o.t?way(o.t,32,pt==o.i?'sel':''):icon(`<i class="tick ${pt==o.i?'sel':''}" style="width:14px;height:14px"></i>`,14),zIndexOffset:end?900:500}).addTo(lay);
+    const mk=L.marker(P(o),{draggable:true,icon:end?(isG(by[sel])?way(kind(by[sel])=='loc'?'loc':'grace',30,'sel'):gem('now '+(by[sel][4]=='b'?'boss':''),20)):o.t?way(o.t,32,pt==o.i?'sel':''):icon(`<i class="tick ${pt==o.i?'sel':''}" style="width:14px;height:14px"></i>`,14),zIndexOffset:end?900:500}).addTo(lay);
     mk.on('dragend',()=>{const n=R(mk.getLatLng());change(sel,d=>Object.assign(end?d:d.pts[o.i],n))});
     mk.on('click',()=>{pt=end?null:o.i;draw()})})});
   panel();mini.show(preview())}
  function panel(){
   if(sel==null||!by[sel]){$('sel').innerHTML='<p class="dim">Choose an item below, then click the map where it is.</p>';return}
   const p=pins[sel],pn=pinned(sel),x=by[sel],tele=kind(x)=='tele',twin=!pn&&isG(x)&&pinOf(sel),pts=!tele&&p&&p.pts||[],o=pt!=null&&pts[pt],T=(k,l)=>`<button data-t="${k}" aria-pressed="${tool==k}">${l}</button>`;
-  const help={'':pn||pts.length?'Drag the pin or any dot to move it. Click the line to add a dot in between.':'Choose Place pin or Draw path to start.',pin:twin?'This uses the pin of the same Site of Grace elsewhere in the list. Click the map only if this one is somewhere else.':pn?'Click the map to move this pin.':isG(x)?'Click the map where this Site of Grace is.':'Click the map where this item is.',
+  const help={'':pn||pts.length?'Drag the pin or any dot to move it. Click the line to add a dot in between.':'Choose Place pin or Draw path to start.',pin:twin?'This uses the pin of the same place elsewhere in the list. Click the map only if this one is somewhere else.':pn?'Click the map to move this pin.':kind(x)=='loc'?'Click the map where this location is, usually its entrance.':isG(x)?'Click the map where this Site of Grace is.':'Click the map where this item is.',
    path:pn?'Each click adds a dot after the newest one. The thin white line shows where the path will join the pin. Press Draw path again when you’re done.':'Click along the walk. Each click adds a dot after the newest one. When you reach the item, press End path here.',
    warp:'Click the Site of Grace you warp to. The line starts again from there.'}[tool]??'Click where the way between maps is, then switch maps and carry on from the other end.';
   $('sel').innerHTML=`<h2 style="font-size:23px">${E(name(x))}</h2>${sub(x)?`<p class="dim">${E(sub(x))}</p>`:''}
@@ -532,7 +567,7 @@ async function obsStart(){
  // The map is extra: if it fails to load, the checklist carries on without it and tries again.
  const maps=async()=>{try{if(!await getMaps())throw 1;if(!MAPS)return;await leaflet();const d=document.createElement('div');$('mm').remove();d.id='mm';$('obs').append(d);mini=miniMap(d);pull()}catch(e){console.error(e);setTimeout(maps,15000)}};
  const mapNow=()=>{if(!mini)return;const ov=box.querySelector('.ov'),u=parseFloat(getComputedStyle(document.body).getPropertyValue('--u'))*innerWidth/100;if(ov)$('mm').style.top=`calc(${Math.max(27,Math.ceil((ov.offsetTop+ov.offsetHeight)/u+1))}*var(--u))`;
-  const up=next(1)[0],k=u+'|'+innerWidth;mini.show(up&&up[0],k!=big);big=k};
+  const up=next(1)[0],k=u+'|'+innerWidth;mini.show(up&&(parent[up[0]]??up[0]),k!=big);big=k};
  let lastT=0,working=false;const q=[];
  // Flash only when something was newly ticked, not when the back key returns to an older item.
  const paint=()=>{const t=S.done[S.last]||0,h=overlay(false);if(h!=html){box.innerHTML=overlay(last!==null&&S.last&&S.last!=last&&t>lastT);html=h}last=S.last;lastT=t;try{mapNow()}catch(e){console.error(e)}};
@@ -545,7 +580,7 @@ async function obsStart(){
  }catch(e){console.error(e)}};
  // Hotkeys: the OBS script "elden_ring_hotkeys.lua" sends er-checklist events with cmd next or back. Presses wait in q until they are saved.
  const press=c=>{if(c=='next'){const x=next(1)[0];if(!x)return;tickIt(x);roll()}
-  else{const x=lastTicked();if(!x)return;const t=S.done[x[0]];for(const id in S.done)if(S.done[id]==t)delete S.done[id];const l=lastTicked();S.last=l?l[0]:0;if(where[x[0]]<S.cur)S.cur=where[x[0]]}
+  else{const x=lastTicked();if(!x)return;const t=S.done[x[0]];for(const id in S.done)if(S.done[id]==t)delete S.done[id];sync();const l=lastTicked();S.last=l?l[0]:0;if(where[x[0]]<S.cur)S.cur=where[x[0]]}
   S.at=D[S.cur].first};
  const work=async()=>{if(working)return;working=true;seq++;let tag='';
   while(q.length){try{
@@ -587,7 +622,7 @@ function draw(){
  const fo=document.activeElement,fi=fo&&fo.closest('.ed')&&fo.id,fs=fi&&[fo.selectionStart,fo.selectionEnd];
  const every=all.filter(x=>!isG(x)),n=every.filter(x=>S.done[x[0]]).length,miss=every.filter(x=>S.skip[x[0]]&&!S.done[x[0]]).length,up=next(1)[0];
  $('mini').innerHTML=overlay(false);
- $('now').innerHTML=`<p class="dim">You are in</p><h2>${E(area(D[S.cur]))}</h2><p>${up?'Next: '+E(name(up)):ending()}</p><div class="meter"><i style="width:${n/every.length*100}%"></i></div><p class="dim">${n.toLocaleString()} of ${every.length.toLocaleString()} done, ${miss} missed</p>`;
+ $('now').innerHTML=`<p class="dim">You are in</p><h2>${E(area(D[S.cur]))}</h2><p>${up?'Next: '+E(name(up)+(isBuy(up)?', from '+name(by[parent[up[0]]]):'')):ending()}</p><div class="meter"><i style="width:${n/every.length*100}%"></i></div><p class="dim">${n.toLocaleString()} of ${every.length.toLocaleString()} done, ${miss} missed</p>`;
  $('runs').innerHTML=runs.map(r=>`<option value="${E(r.id)}">${E(r.data.name||'Run')}</option>`).join('');$('runs').value=run;
  const st=$('nav').scrollTop;
  $('nav').innerHTML=D.map((s,i)=>`<button data-v="${i}" aria-current="${i==view}" class="${nDone(s)==counted(s).length?'full':''}"><span>${E(area(s))}</span><small>${i==S.cur?'Here now':nDone(s)+'/'+counted(s).length}</small></button>`).join('');$('nav').scrollTop=st;
@@ -599,9 +634,9 @@ function draw(){
  `<h2>${E(area(D[view]))}</h2><div class="row"><button id="rename">Rename area</button><button id="additem">Add item</button><button id="addarea">Add area</button>${view==S.cur?(view<D.length-1?'<button class="go" id="move">Move on to next area</button>':''):'<button class="go" id="here">I’m here now</button>'}</div>${[akey(D[view]),'new:'+endOf(view)].includes(editing)?form():''}`;
  $('items').innerHTML=L.slice(0,150).map(x=>{const below=editing=='add:'+x[0]?form():'';if(editing==x[0]||editing=='split:'+x[0])return form();
  if(f=='gone')return `<div class="it"><div style="padding:10px 0"><b>${E(name(x))}</b><small>${E(sub(x))}</small></div><div class="acts"><button data-back="${x[0]}">Put back</button></div></div>`;const on=!!S.done[x[0]],sk=S.skip[x[0]]&&!on,t=sub(x);
- const kd=kind(x),kid=isSub(x),note=kid?'Comes with '+name(by[parent[x[0]]]):kd=='tele'?'Teleport to a Site of Grace':kd=='grace'?'Site of Grace, shown on the map path':'';
+ const kd=kind(x),kid=isSub(x),note=kid?(isBuy(x)?'Bought from ':'Drops from ')+name(by[parent[x[0]]]):kd=='loc'?'Location, shown on the map once you get there':kd=='tele'?'Teleport to a Site of Grace':kd=='grace'?'Site of Grace, shown on the map once you get there':'';
  const can=!wide&&f=='all',V=D[view],G=can?(kid?V.i:V.i.filter(y=>!isSub(y))):[],k=can?G.indexOf(x):0,one=G.length<2;
-  return `<div class="it ${on?'on':''} ${x[4]=='b'?'boss':''} ${kid?'kid':''} ${isG(x)?'grc':''}" data-id="${x[0]}">${can?`<span class="grip" draggable="${!one}" data-g="${x[0]}" title="Drag to move" aria-hidden="true"></span>`:''}<label><input type="checkbox" id="i${x[0]}" data-r="${x[0]}" ${on?'checked':''}><span><b>${E(name(x))}</b>${note?`<small class="kind">${E(note)}</small>`:''}${t?`<small>${E(t)}</small>`:''}</span></label><div class="acts">${on||isG(x)||kid?'':`<button data-s="${x[0]}">${sk?'Missed, put back':'Skip for now'}</button>`}${can?`<button class="mv" data-mv="-1:${x[0]}" aria-label="Move ${E(name(x))} up" title="${k||!view?'Move up':'Move to the area above'}" ${(k==0&&(one||!view))?'disabled':''}>↑</button><button class="mv" data-mv="1:${x[0]}" aria-label="Move ${E(name(x))} down" title="${k<G.length-1||view==D.length-1?'Move down':'Move to the area below'}" ${(k==G.length-1&&(one||view==D.length-1))?'disabled':''}>↓</button>`:''}<button data-e="${x[0]}" aria-label="Edit ${E(name(x))}">Edit</button>${MAPS&&!kid?`<a href="?map=${x[0]}" target="er-map" style="color:var(--dim);font-size:15px;padding:10px 8px" aria-label="Map for ${E(name(x))}">Map</a>`:''}</div></div>`+below}).join('')||'<p class="dim" style="padding:20px 0">Nothing here. Change the filter or search to see more.</p>';
+  return `<div class="it ${on?'on':''} ${x[4]=='b'?'boss':''} ${kid?'kid':''} ${isG(x)?'grc':''} ${kd=='loc'?'loc':kd=='merch'?'mer':''}" data-id="${x[0]}">${can?`<span class="grip" draggable="${!one}" data-g="${x[0]}" title="Drag to move" aria-hidden="true"></span>`:''}<label><input type="checkbox" id="i${x[0]}" data-r="${x[0]}" ${on?'checked':''}><span><b>${E(name(x))}</b>${note?`<small class="kind">${E(note)}</small>`:''}${t?`<small>${E(t)}</small>`:''}</span></label><div class="acts">${on||isG(x)||kid&&!isBuy(x)?'':`<button data-s="${x[0]}">${sk?'Missed, put back':'Skip for now'}</button>`}${can?`<button class="mv" data-mv="-1:${x[0]}" aria-label="Move ${E(name(x))} up" title="${k||!view?'Move up':'Move to the area above'}" ${(k==0&&(one||!view))?'disabled':''}>↑</button><button class="mv" data-mv="1:${x[0]}" aria-label="Move ${E(name(x))} down" title="${k<G.length-1||view==D.length-1?'Move down':'Move to the area below'}" ${(k==G.length-1&&(one||view==D.length-1))?'disabled':''}>↓</button>`:''}<button data-e="${x[0]}" aria-label="Edit ${E(name(x))}">Edit</button>${MAPS&&!kid?`<a href="?map=${x[0]}" target="er-map" style="color:var(--dim);font-size:15px;padding:10px 8px" aria-label="Map for ${E(name(x))}">Map</a>`:''}</div></div>`+below}).join('')||'<p class="dim" style="padding:20px 0">Nothing here. Change the filter or search to see more.</p>';
  $('undo').disabled=!undo.length;
  if(fi&&$(fi)&&editing){$(fi).focus({preventScroll:true});$(fi).setSelectionRange&&$(fi).setSelectionRange(...fs)}}
 /* ---------- editing text ---------- */
@@ -612,7 +647,7 @@ function form(){
  const [m,id]=editing.includes?.(':')?editing.split(':'):[String(editing).startsWith('area-')?'area':'item',String(editing)],e=edits[id]||{};
  const inp=(k,l,n=140)=>`<label>${l}<input type="text" name="${k}" id="ed${k}" maxlength="${n}" value="${E(draft[k]||'')}"></label>`;
  const item=inp('n',m=='new'?'First item in it':'Name')+inp('p','Place, shown under the name in the video')+`<label>Details, shown only on this page<textarea name="d" id="edd" rows="2" maxlength="600">${E(draft.d||'')}</textarea></label>`;
- const pickKind=`<label>What it is<select name="k" id="edk">${[['','Item or boss'],['sub','Comes with the item above (a drop or reward)'],['grace','Site of Grace on the way'],['tele','Teleport to a Site of Grace']].map(([v,l])=>`<option value="${v}" ${(draft.k||'')==v?'selected':''}>${l}</option>`).join('')}</select></label>`;
+ const pickKind=`<label>What it is<select name="k" id="edk">${[['','Item or boss'],['sub','Drops from the boss above, or bought from the merchant above'],['merch','Merchant'],['grace','Site of Grace on the way'],['tele','Teleport to a Site of Grace'],['loc','Location on the way (dungeon, ruins, town)']].map(([v,l])=>`<option value="${v}" ${(draft.k||'')==v?'selected':''}>${l}</option>`).join('')}</select></label>`;
  const x=(k,l)=>`<button type="button" data-x="${k}">${l}</button>`;
  return `<form class="ed" style="width:100%">${m=='item'||m=='add'?item+pickKind:inp('a',m=='area'?'Area name':'New area name')+(m=='new'?item:'')}<div class="row"><button class="go">${{item:'Save changes',area:'Save changes',add:'Add item',split:'Start area here',new:'Add area'}[m]}</button>${x('cancel','Cancel')}${
  m=='item'?x('add','Add item below')+(isSub(by[id])||aw[id]!=null||home[id]!=D[where[id]].first||D[where[id]].i[0][0]==id?'':x('split','Start new area here'))+(e.n&&e.after==null?x('restore','Restore original text'):'')+x('remove','Remove item'):''}${
@@ -637,8 +672,11 @@ function moveTo(id,other,after){
  if(!kid){const g=parent[other]??(after&&kidsFor(other).length?other:null);if(g!=null)i=at(B,kidsFor(g)[kidsFor(g).length-1])+1} // never between an item and what comes with it
  B.splice(i,0,...me);
  for(const[z,o]of a==b?[[a,A]]:[[a,A],[b,B]]){const k=akey(z);edits[k]={...edits[k],o};held.add(k)}
+ const old=edits[id],put=k=>{edits[id]={...old,k};held.add(String(id));fresh=true;rebuild()};
+ if(kid&&kind(by[id])=='buy')edits[id]={...old,k:'sub'};
  fresh=true;rebuild();
- if(kind(by[id])=='sub'&&parent[id]!=was){edits[id]={...edits[id],k:'item'};held.add(String(id));fresh=true;rebuild()} // moved away from its group: now an item of its own
+ // Inside another boss's or merchant's group it joins that group. Anywhere else it becomes an item of its own.
+ if(kid){const p=parent[id];if(p==was){if(old)edits[id]=old;else delete edits[id];fresh=true;rebuild()}else put(p!=null&&(kidsFor(p).length>1||isM(by[p]))?'sub':'item')}
  const c=S.cur;roll();view=where[id];if(S.cur!=c||S.at!=D[S.cur].first)save();draw();navTo();say('Saving');clearTimeout(mtimer);mtimer=setTimeout(mpush,300)}
 function step(id,d){const v=where[id],l=isSub(by[id])?D[v].i:D[v].i.filter(x=>!isSub(x)),k=l.findIndex(x=>x[0]==id),n=l[k+d];
  if(n)moveTo(id,n[0],d>0);else if(D[v+d]&&l.length>1){const m=D[v+d].i;moveTo(id,d>0?m[0][0]:m[m.length-1][0],d<0)}else return;
@@ -667,7 +705,7 @@ $('body').addEventListener('submit',e=>{const f=e.target.closest('.ed');if(!f)re
  const lack=[m!='item'&&m!='add'?'a':'',m!='area'&&m!='split'?'n':''].filter(Boolean).find(k=>!t(k));
  if(lack){say('Give it a name before saving.',1);if(e.submitter)e.submitter.disabled=false;$('ed'+lack).focus();return}
  const txt={n:t('n'),p:t('p'),d:t('d')},nid='n'+Date.now(),K=draft.k||'';
- if(m=='item'&&K!=kind(by[id]))txt.k=K||'item';if(m=='add'&&K)txt.k=K;
+ if(m=='item'&&K!=formKind(by[id]))txt.k=K||'item';if(m=='add'&&K)txt.k=K;
  // A new row never lands between an item and what comes with it.
  const g=m=='add'?(isSub(by[id])?(K=='sub'?null:parent[id]):id):null,spot=g!=null&&kidsFor(g).length?String(kidsFor(g).slice(-1)[0]):id;
  const go=m=='item'?saveRows([[id,{...edits[id],...txt}]]):m=='area'?saveRows([[id,{...edits[id],n:t('a')}]]):
@@ -678,14 +716,14 @@ $('body').addEventListener('click',e=>{const x=e.target.dataset.x,id=editing;
  if(x=='cancel')closeEdit();
  if(x=='restore')saveRows([[id,{...(edits[id].x&&{x:1}),...(edits[id].k&&{k:edits[id].k}),...(edits[id].o&&{o:edits[id].o})}]]);
  if(x=='merge')saveRows(mergeRows(id),D[aw[id.slice(5)]].i[0][0]+'');
- if(x=='remove')saveRows([[id,{...edits[id],x:1}],...kidsFor(id).map(i=>[i,{...edits[i],k:'item'}])],D[view].ids.find(k=>k!=id));
+ if(x=='remove')saveRows([[id,{...edits[id],x:1}],...kidsFor(id).filter(i=>kind(by[i])=='sub').map(i=>[i,{...edits[i],k:'item'}])],D[view].ids.find(k=>k!=id));
  if(x=='add')edit('add:'+id,{});if(x=='split')edit('split:'+id,{});
  const back=e.target.dataset.back;if(back){const{x:_,...d}=edits[back];saveRows([[back,d]],back)}
- const i=e.target.dataset.e;if(i){const o=by[i],w=ed(o);edit(o[0],w?{k:kind(o),n:w.n,p:w.p||'',d:w.d||''}:{k:kind(o),n:nm(o)[0],p:place(o),d:[o[3]!=place(o)?o[3]:'',o[2]].filter(Boolean).join('. ')})}
+ const i=e.target.dataset.e;if(i){const o=by[i],w=ed(o);edit(o[0],w?{k:formKind(o),n:w.n,p:w.p||'',d:w.d||''}:{k:formKind(o),n:nm(o)[0],p:place(o),d:[o[3]!=place(o)?o[3]:'',o[2]].filter(Boolean).join('. ')})}
  if(e.target.id=='rename')edit(akey(D[view]),{a:area(D[view])});
  if(e.target.id=='additem')edit('add:'+D[view].i[D[view].i.length-1][0],{});
  if(e.target.id=='addarea')edit('new:'+endOf(view),{})});
-const act=f=>{undo.push(JSON.stringify([S,D[view].first]));if(undo.length>50)undo.shift();f();save();draw()};
+const act=f=>{undo.push(JSON.stringify([S,D[view].first]));if(undo.length>50)undo.shift();f();sync();save();draw()};
 const roll=()=>{const was=S.cur;while(S.cur<D.length-1&&!D[S.cur].i.some(x=>open(x)&&!isG(x)))S.cur++;if(S.cur!=was)view=S.cur};
 const navTo=()=>{const b=$('nav').querySelector('[aria-current=true]');if(b)$('nav').scrollTop=b.offsetTop-150};
 const go=v=>{view=v;$('q').value='';if(['miss','gone'].includes($('show').value))$('show').value='all';draw()};
@@ -710,7 +748,7 @@ async function appStart(){
 $('nav').onclick=e=>{const b=e.target.closest('[data-v]');if(b)go(+b.dataset.v)};
 $('pick').onchange=e=>go(+e.target.value);
 $('items').onchange=e=>{const r=e.target.dataset.r;if(!r)return;act(()=>{if(e.target.checked){tickIt(by[r]);roll()}else untickIt(by[r])});$('i'+r)?.focus({preventScroll:true});navTo()};
-$('items').onclick=e=>{const r=e.target.dataset.s;if(r)act(()=>{const ids=[r,...kidsFor(r)];if(S.skip[r])ids.forEach(i=>delete S.skip[i]);else{ids.forEach(i=>{if(!S.done[i])S.skip[i]=1});roll()}})};
+$('items').onclick=e=>{const r=e.target.dataset.s;if(r)act(()=>{const ids=[r,...kidsFor(r)];if(S.skip[r])ids.forEach(i=>delete S.skip[i]);else{ids.forEach(i=>{if(!S.done[i])S.skip[i]=1});sync();roll()}})};
 $('head').onclick=e=>{if(e.target.id=='move')act(()=>{D[S.cur].i.forEach(x=>{if(open(x)&&!isG(x))S.skip[x[0]]=1});S.cur++;roll();view=S.cur});
  if(e.target.id=='here')act(()=>{S.cur=view});if(/^(move|here)$/.test(e.target.id))navTo()};
 $('q').oninput=draw;$('show').onchange=draw;

@@ -83,6 +83,15 @@ body.obs{background:transparent!important;overflow:hidden;--u:1vw}
 .it .mv{min-width:38px;text-decoration:none!important;padding:8px 6px!important;font-size:18px;line-height:1}.it .mv:disabled{opacity:.3}
 .grip{flex:none;align-self:stretch;width:18px;margin-right:4px;cursor:grab;opacity:.45;background:radial-gradient(circle,var(--dim) 1.6px,transparent 2px) 0 50%/8px 8px repeat;background-clip:content-box;padding:12px 1px}.grip:hover{opacity:1}.grip[draggable=false]{visibility:hidden}
 .it.above{box-shadow:inset 0 3px var(--acc)}.it.below{box-shadow:inset 0 -3px var(--acc)}
+/* Row kinds */
+.it.kid{margin-left:34px;border-left:3px solid var(--line);padding-left:8px}.it .kind{color:var(--acc)!important}
+.it.grc b::before,.star{content:"";display:inline-block;width:.8em;height:.8em;margin-right:8px;background:#ffe48a;clip-path:polygon(50% 0,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 36%)}
+.ov .with{margin-top:calc(.25*var(--u))}.ov .with span{color:#ffe9a8}
+.ov.got .with span{animation:popin .45s both;animation-delay:calc(.25s + var(--i)*.18s)}
+@keyframes popin{from{opacity:0;transform:translateY(-.5em)}}
+@media(prefers-reduced-motion:reduce){.ov.got .with span{animation:none}}
+.glab{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;color:#ffe9a8;text-shadow:0 0 3px #06182c,0 0 3px #06182c,0 0 5px #06182c;line-height:1.1}
+.dimg{opacity:.8}
 </style></head><body>
 <div id="obs" hidden></div>
 <div id="maped" hidden><aside id="side"><div class="row" style="justify-content:space-between"><h1>Route map</h1><a href="./" style="color:var(--acc)">Checklist</a></div><p id="msave" class="dim" role="status">Loading</p>
@@ -276,6 +285,16 @@ const edits={},held=new Set(),evr={};let seen='',fresh=true; // held: moves not 
 const ed=x=>{const e=edits[x[0]];return e&&e.n?e:null};
 const name=x=>ed(x)?ed(x).n:nm(x)[0],place=x=>ed(x)?ed(x).p||'':nm(x)[1]||x[3];
 const sub=x=>{const e=ed(x);if(e)return[e.p,e.d].filter(Boolean).join('. ');const p=nm(x)[1];return[p&&!x[3].includes(p)?p:'',x[3],x[2]].filter(Boolean).join('. ')};
+// Kinds of row (k in the edit row): '' item or boss, sub (comes with the item above it), grace (Site of Grace on the way), tele (teleport to one).
+// Boss drops and Sites of Grace in the original list start with these kinds. k:'item' turns one back into an ordinary item.
+const SUBS=new Set([61,66,70,90,101,102,107,108,131,141,143,169,174,177,194,200,206,208,209,215,219,224,225,227,235,238,242,245,284,303,325,330,358,364,365,366,377,378,384,385,389,397,400,401,402,403,404,418,419,424,426,427,431,433,460,461,466,503,518,534,544,559,567,570,592,606,637,639,644,645,647,648,657,665,710,711,721,726,735,744,761,773,793,802,803,859,860,862,863,867,869,871,873,881,882,888,893,894,901,904,905,906,907,911,918,921,926,940,942,951,952,959,966,981,989,1030,1042,1044,1050,1051,1053,1056,1057,1058,1059,1072,1074,1121,1122,1123,1131,1132,1137,1161,1162,1168,1169,1174,1175,1182,1185,1190,1196,1198,1201,1207,1209,1210,1211,1212,1226,1231,1240,1259,1267,1283,1284,1285,1286,1287,1298,1299,1335,1340,1358,1359,1360,1361,1381,1394,1405,1415,1435,1440,1442,1444,1452,1453,1460,1461,1462,1463,1464,1474,1475,1480,1500,1501,1502,1503,1504,1512,1520,1528,1529,1534,1535,1536,1537,1538,1541,1546,1547,1554,1555,1556,1557,1558,1562,1563,1571,1574,1579,1580,1581,1582,1583,1588,1592,1595,1596,1597,1599,1600,1612,1614,1630,1645,1646,1678,1707,1708,1727,1728,1729,1730,1731,1732,1755,1756,1757,1758,1759]),GRACES=new Set([32,156,1398,1399]);
+const kind=x=>{const k=(edits[x[0]]||{}).k;return k?(k=='item'?'':k):SUBS.has(+x[0])?'sub':GRACES.has(+x[0])?'grace':''};
+const isG=x=>/^(grace|tele)$/.test(kind(x)),isSub=x=>parent[x[0]]!=null; // a sub with nothing above it in its area counts as an ordinary item
+let parent={},kidsOf={};
+const stop=x=>!isG(x)&&!isSub(x),kidsFor=id=>kidsOf[id]||[];
+const PRE=/^\W*(unlock|discover|find|found|rest at|teleport|warp|travel)(ed)?(\s+to)?\b[\s:\-]*/i;
+const graceName=x=>name(x).replace(PRE,'').replace(/[\s(,\-]*\bsite of grace\b.*$/i,'').trim()||name(x);
+const norm=x=>graceName(x).toLowerCase().replace(/^the /,'').replace(/[^a-z0-9]+/g,' ').trim();
 const akey=s=>'area-'+s.first,area=s=>(edits[akey(s)]||{}).n||s.s;
 const take=r=>{if(/^map-n?\d+$/.test(r.id))return takeMap(r);const t=Date.parse(r.updated_at);if(t){if(held.has(r.id)||t<(evr[r.id]||0))return;evr[r.id]=t}if(/^(area-)?n?\d+$/.test(r.id)&&JSON.stringify(edits[r.id])!=JSON.stringify(r.data||{})){edits[r.id]=r.data||{};fresh=true}};
 // Build the areas from the original list plus Brent's added items (after), new areas (brk) and removed items (x).
@@ -298,6 +317,7 @@ function rebuild(){
   L.forEach((a,i)=>a.ids=N[i].map(id=>by[id][0]))}
  L.forEach(a=>a.ids.forEach(id=>{const x=by[id];if((edits[id]||{}).x)gone.push(x);else{a.i.push(x);all.push(x)}}));
  D=L.filter(a=>a.i.length);let n=0;L.forEach(a=>{aw[a.first]=Math.min(n,D.length-1);a.ids.forEach(id=>where[id]=Math.min(n,D.length-1));if(a.i.length)n++});
+ parent={};kidsOf={};D.forEach(a=>{let p=null;a.i.forEach(x=>{const k=kind(x);if(k=='sub'&&p!=null){parent[x[0]]=p;(kidsOf[p]=kidsOf[p]||[]).push(x[0])}else if(k!='grace'&&k!='tele')p=x[0]})});
  if(run){S.cur=aw[at]??where[at]??0;view=aw[va]??where[va]??S.cur}return true}
 async function loadEdits(){ // true when something changed. Looks back a minute so no edit slips through.
  const since=seen&&new Date(Date.parse(seen)-60000).toISOString();let top=seen;
@@ -306,17 +326,24 @@ async function loadEdits(){ // true when something changed. Looks back a minute 
  seen=top;const m=mapFresh;mapFresh=false;return rebuild()||m}
 let size=70;const okSize=n=>n>=40&&n<=100?+n:70;
 let db,S=blank(),run=null,runs=[],view=0,undo=[];
-const open=x=>!S.done[x[0]]&&!S.skip[x[0]],nDone=s=>s.i.filter(x=>S.done[x[0]]).length;
-const next=n=>{const o=[];for(let i=S.cur;i<D.length&&o.length<n;i++)for(const x of D[i].i)if(open(x)&&o.length<n)o.push(x);return o};
+const open=x=>!S.done[x[0]]&&!S.skip[x[0]],counted=s=>s.i.filter(x=>!isG(x)),nDone=s=>counted(s).filter(x=>S.done[x[0]]).length;
+const next=n=>{const o=[];for(let i=S.cur;i<D.length&&o.length<n;i++)for(const x of D[i].i)if(open(x)&&!isG(x)&&!(isSub(x)&&open(by[parent[x[0]]]))&&o.length<n)o.push(x);return o};
+// Ticking an item also ticks what comes with it, and the Sites of Grace passed on the way. All get the same time, so one press of back undoes them together.
+const tickIt=x=>{const t=Math.max(Date.now(),1+Math.max(0,...Object.values(S.done).map(Number).filter(isFinite))),put=id=>{if(!S.done[id]){S.done[id]=t;delete S.skip[id]}};
+ put(x[0]);kidsFor(x[0]).forEach(put);if(stop(x))for(let i=all.indexOf(x)-1;i>=0&&!stop(all[i]);i--)if(isG(all[i]))put(all[i][0]);if(!isG(x))S.last=x[0]};
+const lastTicked=()=>{let b=null;for(const x of all)if(S.done[x[0]]&&!isG(x)&&(!b||S.done[x[0]]>S.done[b[0]]))b=x;return b}; // the main item of the latest press comes first in the list
+const untickIt=x=>{delete S.done[x[0]];kidsFor(x[0]).forEach(id=>delete S.done[id]);if(S.last==x[0]){const l=lastTicked();S.last=l?l[0]:0}};
 // A run remembers its area by that area's first item (at), so added areas don't shift it.
 const clean=d=>{const s={...blank(),...d},b=BASE[s.cur]||BASE[0];s.cur=aw[s.at]??where[s.at]??aw[b.i[0][0]]??0;s.at=D[s.cur].first;return s};
 const must=r=>{if(r.error)throw r.error;return r.data};
 
-const ending=()=>all.every(x=>S.done[x[0]])?'Run complete':'Missed items left';
+const ending=()=>all.every(x=>isG(x)||S.done[x[0]])?'Run complete':'Missed items left';
 function overlay(flash){
  const s=D[S.cur],up=next(3),g=S.done[S.last]&&by[S.last];
- const li=(x,c)=>`<li class="${c}"><div class="cut">${E(name(x))}</div>${c!='done'&&place(x)?`<span class="cut">${E(place(x))}</span>`:''}</li>`;
- return `<div class="ov ${flash?'got':''}"><div class="sec">${E(area(s))}</div><ul>${g?li(g,'done'):''}${up.map((x,i)=>li(x,i?'':'now')).join('')||`<li class="now">${ending()}</li>`}</ul><div class="num">${nDone(s)} of ${s.i.length}</div></div>`}
+ // What came with the item just ticked pops in under it.
+ const extra=x=>{const k=kidsFor(x[0]).filter(id=>S.done[id]).map(id=>by[id]);return k.length?`<div class="with">${k.slice(0,k.length>5?4:5).map((y,i)=>`<span class="cut" style="--i:${i}">${E(name(y))}</span>`).join('')}${k.length>5?`<span style="--i:4">and ${k.length-4} more</span>`:''}</div>`:''};
+ const li=(x,c)=>`<li class="${c}"><div class="cut">${E(name(x))}</div>${c!='done'&&place(x)?`<span class="cut">${E(place(x))}</span>`:''}${c=='done'?extra(x):''}</li>`;
+ return `<div class="ov ${flash?'got':''}"><div class="sec">${E(area(s))}</div><ul>${g?li(g,'done'):''}${up.map((x,i)=>li(x,i?'':'now')).join('')||`<li class="now">${ending()}</li>`}</ul><div class="num">${nDone(s)} of ${counted(s).length}</div></div>`}
 
 /* ---------- route map ---------- */
 // Map rows live in er_items as map-<item id>: {m map, x, y, z zoom override, pts:[{m,x,y,t,l}]}. x and y are pixels on the full-size map image.
@@ -333,20 +360,32 @@ const script=(tag,o)=>new Promise((ok,no)=>{const s=Object.assign(document.creat
 const leaflet=async()=>{if(window.L)return;const b='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet';await Promise.all([script('link',{rel:'stylesheet',href:b+'.css'}),script('script',{src:b+'.js'})])};
 const P=p=>[-p.y,p.x],sameSpot=(a,b)=>a.m==b.m&&a.x==b.x&&a.y==b.y;
 // The stretches of route to an item, one per map piece. Each point keeps i, its place in pts (-1 start, null the item).
+// Teleports, and a Site of Grace listed twice, use the pin of the same-named grace when they have none of their own.
+const pinOf=id=>{const x=by[id];if(pinned(id)||!x||!isG(x))return pinned(id);const n=norm(x),t=all.find(y=>y!=x&&isG(y)&&pinned(y[0])&&norm(y)==n);return t?pins[t[0]]:null};
+const prior=id=>{for(let i=all.findIndex(x=>x[0]==id)-1;i>=0;i--)if(!isSub(all[i])){const p=pinOf(all[i][0]);if(p)return p}return null};
+const pieces=L=>{const segs=[];for(const q of L){const g=segs[segs.length-1];if(!g||q.t=='warp'||g[0].m!=q.m)segs.push([q]);else g.push(q)}const out=segs.filter(g=>MAPS[g[0].m]);return out.length?out:null};
+const points=id=>kind(by[id])=='tele'?[]:((pins[id]||{}).pts||[]);
+// One row's own stretch, as drawn in the editor.
 function leg(id){
- const p=pins[id];if(!p)return null;const k=all.findIndex(x=>x[0]==id),pts=p.pts||[];let prev;
- for(let i=k-1;i>=0&&!prev;i--)prev=pinned(all[i][0]);
- const L=pts.map((q,i)=>({...q,i}));if(p.m)L.push({m:p.m,x:p.x,y:p.y,i:null});if(!L.length)return null;
- if(prev&&L[0].t!='warp'&&prev.m==L[0].m)L.unshift({m:prev.m,x:prev.x,y:prev.y,i:-1});
- const segs=[];for(const q of L){const g=segs[segs.length-1];if(!g||q.t=='warp'||g[0].m!=q.m)segs.push([q]);else g.push(q)}
- const out=segs.filter(g=>MAPS[g[0].m]);return out.length?out:null}
+ if(!by[id]||isSub(by[id]))return null;const p=pinOf(id),L=points(id).map((q,i)=>({...q,i}));if(p)L.push({m:p.m,x:p.x,y:p.y,i:null});if(!L.length)return null;
+ const prev=kind(by[id])!='tele'&&prior(id);if(prev&&L[0].t!='warp'&&prev.m==L[0].m)L.unshift({m:prev.m,x:prev.x,y:prev.y,i:-1});
+ return pieces(L)}
+// The whole way to an item from the last pinned item, straight through any Sites of Grace between them.
+function trip(id){
+ const rows=[];let start=null;for(let i=all.findIndex(x=>x[0]==id)-1;i>=0;i--){const y=all[i];if(isSub(y))continue;if(isG(y))rows.unshift(y);else if(pinned(y[0])){start=pinned(y[0]);break}}
+ const L=start?[{m:start.m,x:start.x,y:start.y,i:-1}]:[],add=q=>L.push({...q,i:-2});
+ for(const y of rows){points(y[0]).forEach(add);const p=pinOf(y[0]);if(p)add({m:p.m,x:p.x,y:p.y,l:graceName(y),g:1,t:kind(y)=='tele'?'warp':'grace'})}
+ points(id).forEach(add);const p=pins[id];L.push({m:p.m,x:p.x,y:p.y,i:null});
+ if(start&&L[1].m!=start.m)L.shift();return pieces(L)}
 // What viewers see: only the stretch after the last warp.
-const shown=id=>{const g=pinned(id)&&leg(id);if(!g)return null;let i=g.length-1;while(i>0&&g[i][0].t!='warp')i--;return g.slice(i)};
+const shown=id=>{if(isSub(by[id]))id=parent[id];const g=pinned(id)&&trip(id);if(!g)return null;let i=g.length-1;while(i>0&&g[i][0].t!='warp')i--;return g.slice(i)};
 const ART={warp:'<path d="M12 1c2 6 4 8 10 11-6 3-8 5-10 11C10 17 8 15 2 12 8 9 10 7 12 1Z" fill="#ffe48a" stroke="#3a2500" stroke-width="1.6"/><path d="M12 6v12" stroke="#fff" stroke-width="1.6"/>',
  down:'<circle cx="12" cy="12" r="10.5" fill="#0f2c4d" stroke="#7be0ff" stroke-width="2"/><path d="M12 6v11m-5-5 5 5 5-5" fill="none" stroke="#fff" stroke-width="2.4"/>',
  up:'<circle cx="12" cy="12" r="10.5" fill="#0f2c4d" stroke="#7be0ff" stroke-width="2"/><path d="M12 18V7m-5 5 5-5 5 5" fill="none" stroke="#fff" stroke-width="2.4"/>',
  portal:'<circle cx="12" cy="12" r="10.5" fill="#0f2c4d" stroke="#7be0ff" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="#9be8ff" stroke="#fff" stroke-width="2"/>',
  coffin:'<circle cx="12" cy="12" r="10.5" fill="#0f2c4d" stroke="#7be0ff" stroke-width="2"/><path d="m9.5 5h5l2 4-2 10h-5l-2-10Z" fill="#cfe6f8" stroke="#06182c"/>'};
+ART.grace=ART.warp;
+const named=(q,s)=>icon(`<i class="way" style="width:${s}px;height:${s}px"><svg viewBox="0 0 24 24">${ART.grace}</svg></i><b class="glab" style="font-size:${Math.max(11,s*.5)}px">${E(q.l||'')}</b>`,s);
 const WAYS={warp:'Warp',down:'Way down',up:'Way up',portal:'Portal',coffin:'Coffin'};
 const icon=(html,s)=>L.divIcon({className:'',iconSize:[s,s],html});
 const gem=(c,s)=>icon(`<i class="gem ${c}" style="width:${s}px;height:${s}px"></i>`,s);
@@ -367,11 +406,11 @@ function miniMap(el){
  const box=el.querySelector('.mv'),cap=el.querySelector('.mcap'),m=makeMap(box,{zoomControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,touchZoom:false,inertia:false}),lay=L.layerGroup().addTo(m);
  let at='',timer,fade,first=true;m.setView([0,0],-3);
  const paint=(id,g,n,of,jump)=>{
-  const k=Math.max(.6,box.clientHeight/340),p=pins[id],mid=g[0].m,b=L.latLngBounds(g.map(P)),end=g[g.length-1];
+  const k=Math.max(.6,box.clientHeight/340),p=pins[isSub(by[id])?parent[id]:id],mid=g[0].m,b=L.latLngBounds(g.map(P)),end=g[g.length-1];
   const go=()=>{lay.clearLayers();m.invalidateSize({animate:false});const moved=m.which()!=mid;m.use(mid);
-   trail(g,lay,k);const spot=new Set();
-   D[where[id]].i.forEach(x=>{const q=pins[x[0]];if(!q||q.m!=mid||x[0]==id||sameSpot(q,p)||spot.has(q.x+','+q.y))return;spot.add(q.x+','+q.y);L.marker(P(q),{icon:gem((S.done[x[0]]?'done ':'')+(x[4]=='b'?'boss':''),11*k),interactive:false}).addTo(lay)});
-   g.forEach(q=>{if(q.t)L.marker(P(q),{icon:way(q.t,34*k),interactive:false,zIndexOffset:500}).addTo(lay)});
+   trail(g,lay,k);const spot=new Set(g.filter(q=>q.g).map(q=>q.x+','+q.y));
+   D[where[id]].i.forEach(x=>{const q=isSub(x)?null:pinOf(x[0]);if(!q||q.m!=mid||x[0]==id||sameSpot(q,p)||spot.has(q.x+','+q.y))return;spot.add(q.x+','+q.y);L.marker(P(q),{icon:isG(x)?way('grace',17*k,'dimg'):gem((S.done[x[0]]?'done ':'')+(x[4]=='b'?'boss':''),11*k),interactive:false}).addTo(lay)});
+   g.forEach(q=>{if(q.t)L.marker(P(q),{icon:q.t=='grace'?named(q,27*k):way(q.t,34*k),interactive:false,zIndexOffset:500}).addTo(lay)});
    if(end.i==null)L.marker(P(end),{icon:gem('now '+(by[id]&&by[id][4]=='b'?'boss':''),20*k),interactive:false,zIndexOffset:900}).addTo(lay);
    const pad=44*k;let z=m.getBoundsZoom(b,false,L.point(pad*2,pad*2+30*k));if(!isFinite(z)||z>CAP)z=CAP;if(p.z!=null&&end.i==null)z=p.z;
    const c=m.unproject(m.project(b.getCenter(),z).add([0,14*k]),z);
@@ -380,7 +419,7 @@ function miniMap(el){
    cap.textContent=w?'Warp to '+(w.l||MAPS[mid].name):out?(out.l||WAYS[out.t]):MAPS[mid].name;el.classList.add('show')};
   clearTimeout(fade);const cut=jump||m.which()!=mid||g[0].t=='warp';
   if(first||!cut){first=false;go()}else{el.classList.remove('show');jump=true;fade=setTimeout(go,420)}};
- return{map:m,show(id,force){const s=id&&shown(id),key=JSON.stringify([id,s,s&&pins[id].z,s&&D[where[id]].i.map(x=>[pins[x[0]],!!S.done[x[0]]])]);if(key==at&&!force)return;const same=at&&JSON.parse(at)[0]==id;at=key;
+ return{map:m,show(id,force){const s=id&&shown(id),key=JSON.stringify([id,s,s&&(pins[id]||{}).z,s&&D[where[id]].i.map(x=>[isSub(x)?0:pinOf(x[0]),!!S.done[x[0]]])]);if(key==at&&!force)return;const same=at&&JSON.parse(at)[0]==id;at=key;
   clearInterval(timer);if(!s||!s.length){clearTimeout(fade);el.classList.remove('show');first=true;return}
   let n=0;paint(id,s[0],0,s.length,same||force);if(s.length>1)timer=setInterval(()=>{n=(n+1)%s.length;paint(id,s[n],n,s.length,true)},7000)}}}
 
@@ -403,7 +442,9 @@ async function mapStart(){
  const change=(id,f,note=true)=>{id=String(id);if(note){undo.push([id,JSON.stringify(pins[id]||{})]);if(undo.length>100)undo.shift()}
   const d=JSON.parse(JSON.stringify(pins[id]||{}));f(d);if(d.pts&&!d.pts.length)delete d.pts;if(real(d))pins[id]=d;else delete pins[id];waiting.add(id);keep();say('Saving');clearTimeout(timer);timer=setTimeout(push,400);draw()};
  const R=e=>({m:big.which(),x:Math.round(Math.min(MAPS[big.which()].w,Math.max(0,e.lng))),y:Math.round(Math.min(MAPS[big.which()].h,Math.max(0,-e.lat)))});
- const before=id=>{for(let i=all.findIndex(x=>x[0]==id)-1;i>=0;i--)if(pinned(all[i][0]))return pins[all[i][0]]};
+ const before=prior,spots=l=>l.filter(x=>!isSub(x));
+ // The preview shows the way to the next real item, since that is where viewers see a grace.
+ const preview=()=>{let x=by[sel];if(x&&isG(x)){const i=all.indexOf(x);x=all.slice(i+1).find(stop)}return $('prevon').checked&&x&&pinned(x[0])?x[0]:null};
  const see=()=>{const g=(leg(sel)||[]).pop(),p=g?g[g.length-1]:before(sel);if(!p||!MAPS[p.m])return;big.use(p.m);
   if(g&&g.length>1)big.fitBounds(L.latLngBounds(g.map(P)),{padding:[120,120],maxZoom:.5,animate:false});else big.setView(P(p),Math.max(big.getZoom(),-.5),{animate:false})};
  // With a pin already there, clicks on the map do nothing until a tool is chosen.
@@ -412,35 +453,36 @@ async function mapStart(){
   lay.clearLayers();const cur=big.which(),p=pins[sel];
   $('maped').classList.toggle('pick',sel!=null&&!!tool);
   $('tabs').innerHTML=Object.keys(MAPS).map(k=>`<button data-m="${E(k)}" aria-pressed="${k==cur}">${E(MAPS[k].name)}</button>`).join('');
-  $('marea').innerHTML=D.map((s,i)=>`<option value="${i}">${E(area(s))} (${s.i.filter(x=>pinned(x[0])).length}/${s.i.length} pinned)</option>`).join('');$('marea').value=ar;
-  const q=$('mq').value.trim().toLowerCase(),LS=(q?all.filter(x=>(name(x)+' '+sub(x)).toLowerCase().includes(q)):D[ar].i).slice(0,150);
-  $('mlist').innerHTML=LS.map(x=>`<button data-i="${x[0]}" aria-current="${x[0]==sel}"><span>${E(name(x))}${place(x)?`<br><small>${E(place(x))}</small>`:''}</span><small>${pinned(x[0])?'Pinned':pins[x[0]]?'Path only':'No pin'}</small></button>`).join('')||'<p class="dim" style="padding:12px 0">Nothing found.</p>';
-  LS.forEach(x=>{const o=pins[x[0]];if(o&&o.m==cur&&x[0]!=sel)L.marker(P(o),{icon:gem(x[4]=='b'?'boss':'',13),title:name(x)}).on('click',()=>choose(x[0])).addTo(lay)});
-  if(p)(leg(sel)||[]).forEach(g=>{if(g[0].m!=cur)return;
+  $('marea').innerHTML=D.map((s,i)=>`<option value="${i}">${E(area(s))} (${spots(s.i).filter(x=>pinOf(x[0])).length}/${spots(s.i).length} pinned)</option>`).join('');$('marea').value=ar;
+  const q=$('mq').value.trim().toLowerCase(),LS=spots(q?all.filter(x=>(name(x)+' '+sub(x)).toLowerCase().includes(q)):D[ar].i).slice(0,150);
+  $('mlist').innerHTML=LS.map(x=>`<button data-i="${x[0]}" aria-current="${x[0]==sel}"><span>${isG(x)?'<i class="star"></i>':''}${E(name(x))}${kind(x)=='tele'?'<br><small>Teleport</small>':place(x)?`<br><small>${E(place(x))}</small>`:''}</span><small>${pinned(x[0])?'Pinned':isG(x)&&pinOf(x[0])?'Same grace':pins[x[0]]?'Path only':'No pin'}</small></button>`).join('')||'<p class="dim" style="padding:12px 0">Nothing found.</p>';
+  LS.forEach(x=>{const o=pins[x[0]];if(o&&o.m==cur&&x[0]!=sel)L.marker(P(o),{icon:isG(x)?way('grace',22):gem(x[4]=='b'?'boss':'',13),title:name(x)}).on('click',()=>choose(x[0])).addTo(lay)});
+  if(sel!=null)(leg(sel)||[]).forEach(g=>{if(g[0].m!=cur)return;
    // While drawing towards a pin, the last stretch is only a thin guide, so the path visibly grows from the newest dot.
    const n=g.length,loose=tool=='path'&&n>1&&g[n-1].i==null&&g[n-2].i>=0;trail(loose?g.slice(0,-1):g,lay);
    if(loose)L.polyline([P(g[n-2]),P(g[n-1])],{color:'#fff',weight:2,opacity:.75,dashArray:'4 8',interactive:false}).addTo(lay);
-   for(let i=1;i<g.length;i++)L.polyline([P(g[i-1]),P(g[i])],{weight:18,opacity:0}).on('click',e=>{if(tool)return;L.DomEvent.stop(e);const at=g[i].i==null?(pins[sel].pts||[]).length:g[i].i;change(sel,d=>(d.pts=d.pts||[]).splice(at,0,R(e.latlng)))}).addTo(lay);
+   for(let i=1;i<g.length;i++)L.polyline([P(g[i-1]),P(g[i])],{weight:18,opacity:0}).on('click',e=>{if(tool)return;L.DomEvent.stop(e);const at=g[i].i==null?((pins[sel]||{}).pts||[]).length:g[i].i;change(sel,d=>(d.pts=d.pts||[]).splice(at,0,R(e.latlng)))}).addTo(lay);
    g.forEach(o=>{if(o.i===-1)return;const end=o.i==null;
-    const mk=L.marker(P(o),{draggable:true,icon:end?gem('now '+(by[sel][4]=='b'?'boss':''),20):o.t?way(o.t,32,pt==o.i?'sel':''):icon(`<i class="tick ${pt==o.i?'sel':''}" style="width:14px;height:14px"></i>`,14),zIndexOffset:end?900:500}).addTo(lay);
+    const mk=L.marker(P(o),{draggable:true,icon:end?(isG(by[sel])?way('grace',30,'sel'):gem('now '+(by[sel][4]=='b'?'boss':''),20)):o.t?way(o.t,32,pt==o.i?'sel':''):icon(`<i class="tick ${pt==o.i?'sel':''}" style="width:14px;height:14px"></i>`,14),zIndexOffset:end?900:500}).addTo(lay);
     mk.on('dragend',()=>{const n=R(mk.getLatLng());change(sel,d=>Object.assign(end?d:d.pts[o.i],n))});
     mk.on('click',()=>{pt=end?null:o.i;draw()})})});
-  panel();mini.show($('prevon').checked&&pinned(sel)?sel:null)}
+  panel();mini.show(preview())}
  function panel(){
   if(sel==null||!by[sel]){$('sel').innerHTML='<p class="dim">Choose an item below, then click the map where it is.</p>';return}
-  const p=pins[sel],pn=pinned(sel),pts=p&&p.pts||[],x=by[sel],o=pt!=null&&pts[pt],T=(k,l)=>`<button data-t="${k}" aria-pressed="${tool==k}">${l}</button>`;
-  const help={'':pn||pts.length?'Drag the pin or any dot to move it. Click the line to add a dot in between.':'Choose Place pin or Draw path to start.',pin:pn?'Click the map to move this item’s pin.':'Click the map where this item is.',
+  const p=pins[sel],pn=pinned(sel),x=by[sel],tele=kind(x)=='tele',twin=!pn&&isG(x)&&pinOf(sel),pts=!tele&&p&&p.pts||[],o=pt!=null&&pts[pt],T=(k,l)=>`<button data-t="${k}" aria-pressed="${tool==k}">${l}</button>`;
+  const help={'':pn||pts.length?'Drag the pin or any dot to move it. Click the line to add a dot in between.':'Choose Place pin or Draw path to start.',pin:twin?'This uses the pin of the same Site of Grace elsewhere in the list. Click the map only if this one is somewhere else.':pn?'Click the map to move this pin.':isG(x)?'Click the map where this Site of Grace is.':'Click the map where this item is.',
    path:pn?'Each click adds a dot after the newest one. The thin white line shows where the path will join the pin. Press Draw path again when you’re done.':'Click along the walk. Each click adds a dot after the newest one. When you reach the item, press End path here.',
    warp:'Click the Site of Grace you warp to. The line starts again from there.'}[tool]??'Click where the way between maps is, then switch maps and carry on from the other end.';
   $('sel').innerHTML=`<h2 style="font-size:23px">${E(name(x))}</h2>${sub(x)?`<p class="dim">${E(sub(x))}</p>`:''}
-  <div id="tools" class="row" style="margin:10px 0;gap:6px">${T('pin',pn?'Move pin':'Place pin')+T('path','Draw path')+Object.keys(WAYS).map(k=>T(k,WAYS[k])).join('')}</div><p>${help}</p>
+  <div id="tools" class="row" style="margin:10px 0;gap:6px">${T('pin',pn?'Move pin':'Place pin')+(tele?'':T('path','Draw path')+Object.keys(WAYS).map(k=>T(k,WAYS[k])).join(''))}</div><p>${help}${tele&&(pn||twin)?' The path starts again from here.':''}</p>
   ${o?`<div class="ed" style="margin-top:10px;border:1px solid var(--line)"><label>${o.t?WAYS[o.t]+' label, shown in the video':'Path dot '+(pt+1)}${o.t?`<input type="text" id="lab" maxlength="60" value="${E(o.l||'')}" placeholder="Name of the place">`:''}</label><div class="row"><button data-a="del">Delete this dot</button></div></div>`:''}
-  <div class="row" style="margin-top:10px;gap:6px">${!pn&&pts.length&&!pts[pts.length-1].t?'<button data-a="end" class="go">End path here</button>':''}${pn?'<button data-a="on" class="go">Draw path to next item</button>':''}${!p&&before(sel)?'<button data-a="same">Same spot as last pin</button>':''}<button data-a="next">Next item</button>${pn?`<button data-a="zoom">${p.z==null?'Use this zoom in video':'Back to automatic zoom'}</button>`:''}${pts.length?'<button data-a="clear">Clear path</button>':''}${pn?'<button data-a="unpin">Remove pin</button>':''}<button data-a="undo" ${undo.length?'':'disabled'}>Undo</button></div>`}
+  <div class="row" style="margin-top:10px;gap:6px">${!pn&&pts.length&&!pts[pts.length-1].t?'<button data-a="end" class="go">End path here</button>':''}${pn||twin?'<button data-a="on" class="go">Draw path to next item</button>':''}${!p&&before(sel)?'<button data-a="same">Same spot as last pin</button>':''}<button data-a="next">Next item</button>${pn?`<button data-a="zoom">${p.z==null?'Use this zoom in video':'Back to automatic zoom'}</button>`:''}${pts.length?'<button data-a="clear">Clear path</button>':''}${pn?'<button data-a="unpin">Remove pin</button>':''}<button data-a="undo" ${undo.length?'':'disabled'}>Undo</button></div>`}
  const back=()=>{const u=undo.pop();if(!u)return;pt=null;const d=JSON.parse(u[1]);if(u[0]!=sel){sel=u[0];ar=where[sel]}change(u[0],o=>{for(const k in o)delete o[k];Object.assign(o,d)},false);const g=(leg(sel)||[]).pop();if(g)big.use(g[0].m);tool=pinned(sel)?(pins[sel].pts&&tool=='path'?'path':''):pins[sel]?'path':'pin';draw()};
  const end=()=>{pt=null;tool='';change(sel,d=>{const q=d.pts.pop();Object.assign(d,{m:q.m,x:q.x,y:q.y})})};
  const drop=()=>{const i=pt;pt=null;change(sel,d=>d.pts.splice(i,1))};
  big.on('click',e=>{if(sel==null)return;const n=R(e.latlng);
   if(!tool){if(pt!=null){pt=null;draw()}return}
+  if(kind(by[sel])=='tele'&&tool!='pin')return;
   if(tool=='pin'){tool='';change(sel,d=>Object.assign(d,n));return}
   const t=tool,l=((pins[sel]||{}).pts||[]).slice(-1)[0];if(t=='path'&&l&&l.m==n.m&&big.latLngToContainerPoint(P(l)).distanceTo(e.containerPoint)<4)return;pt=t=='path'?null:(pins[sel]?.pts||[]).length;if(t!='path')tool='path';change(sel,d=>(d.pts=d.pts||[]).push(t=='path'?n:{...n,t}));if(t!='path')$('lab')?.focus()});
  $('tabs').onclick=e=>{const m=e.target.dataset.m;if(m){fit(m);draw()}};
@@ -452,17 +494,17 @@ async function mapStart(){
   if(a=='end')end();
   if(a=='same'){const b=before(sel);tool='';change(sel,d=>Object.assign(d,{m:b.m,x:b.x,y:b.y}));see();draw()}
   if(a=='zoom')change(sel,d=>{if(d.z==null){d.z=Math.round(big.getZoom()*100)/100}else delete d.z});
-  if(a=='next'||a=='on'){const i=all.findIndex(x=>x[0]==sel);if(all[i+1]){$('mq').value='';choose(all[i+1][0],a=='on'&&!pinned(all[i+1][0])?'path':'')}}};
+  if(a=='next'||a=='on'){const y=spots(all.slice(all.findIndex(x=>x[0]==sel)+1))[0];if(y){$('mq').value='';choose(y[0],a=='on'&&!pinned(y[0])&&kind(y)!='tele'?'path':'')}}};
  let labAt=null;$('sel').addEventListener('focusin',e=>{if(e.target.id=='lab')labAt=[sel,JSON.stringify(pins[sel]||{})]});
  $('sel').oninput=e=>{const q=e.target.id=='lab'&&pins[sel]&&(pins[sel].pts||[])[pt];if(!q)return;if(labAt){undo.push(labAt);labAt=null}
-  const v=e.target.value.trim(),d=JSON.parse(JSON.stringify(pins[sel]));if(v)d.pts[pt].l=v;else delete d.pts[pt].l;pins[sel]=d;waiting.add(String(sel));keep();say('Saving');clearTimeout(timer);timer=setTimeout(push,400);mini.show($('prevon').checked&&pinned(sel)?sel:null)};
+  const v=e.target.value.trim(),d=JSON.parse(JSON.stringify(pins[sel]));if(v)d.pts[pt].l=v;else delete d.pts[pt].l;pins[sel]=d;waiting.add(String(sel));keep();say('Saving');clearTimeout(timer);timer=setTimeout(push,400);mini.show(preview())};
  addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&e.target.type!='checkbox'){if(e.key=='Enter')e.target.blur();return}
   if(e.key=='Enter'&&!/BUTTON|A/.test(e.target.tagName)&&$('sel').querySelector('[data-a=end]')){e.preventDefault();end()}
   if((e.key=='Delete'||e.key=='Backspace')&&pt!=null){e.preventDefault();drop()}if(e.key=='z'&&(e.ctrlKey||e.metaKey)){e.preventDefault();back()}});
  addEventListener('beforeunload',e=>{if(waiting.size)e.preventDefault()});
  fit(Object.keys(MAPS)[0]);say('All changes saved');
- const want=new URLSearchParams(location.search).get('map'),f=all.find(x=>x[0]==want)||next(1)[0]||all[0];choose(f[0]);if(waiting.size)push();
- db.channel('er-map').on('postgres_changes',{event:'*',schema:'public',table:'er_items'},async()=>{try{if(await loadEdits()&&!document.activeElement.matches('#lab')){if(!by[sel]){sel=null;pt=null}else if(pt!=null&&!((pins[sel]||{}).pts||[])[pt])pt=null;ar=Math.min(ar,D.length-1);draw()}}catch(e){console.error(e)}}).subscribe()}
+ const want=new URLSearchParams(location.search).get('map'),f0=all.find(x=>x[0]==want)||next(1)[0]||all[0],f=isSub(f0)?by[parent[f0[0]]]:f0;choose(f[0]);if(waiting.size)push();
+ db.channel('er-map').on('postgres_changes',{event:'*',schema:'public',table:'er_items'},async()=>{try{if(await loadEdits()&&!document.activeElement.matches('#lab')){if(!by[sel]||isSub(by[sel])){sel=null;pt=null}else if(pt!=null&&!((pins[sel]||{}).pts||[])[pt])pt=null;ar=Math.min(ar,D.length-1);draw()}}catch(e){console.error(e)}}).subscribe()}
 
 // First-time setup: cuts big map pictures into the pieces the site needs, on this computer.
 function setup(){
@@ -491,27 +533,49 @@ async function obsStart(){
  const maps=async()=>{try{if(!await getMaps())throw 1;if(!MAPS)return;await leaflet();const d=document.createElement('div');$('mm').remove();d.id='mm';$('obs').append(d);mini=miniMap(d);pull()}catch(e){console.error(e);setTimeout(maps,15000)}};
  const mapNow=()=>{if(!mini)return;const ov=box.querySelector('.ov'),u=parseFloat(getComputedStyle(document.body).getPropertyValue('--u'))*innerWidth/100;if(ov)$('mm').style.top=`calc(${Math.max(27,Math.ceil((ov.offsetTop+ov.offsetHeight)/u+1))}*var(--u))`;
   const up=next(1)[0],k=u+'|'+innerWidth;mini.show(up&&up[0],k!=big);big=k};
- const pull=async()=>{const n=++seq;try{
+ let lastT=0,working=false;const q=[];
+ // Flash only when something was newly ticked, not when the back key returns to an older item.
+ const paint=()=>{const t=S.done[S.last]||0,h=overlay(false);if(h!=html){box.innerHTML=overlay(last!==null&&S.last&&S.last!=last&&t>lastT);html=h}last=S.last;lastT=t;try{mapNow()}catch(e){console.error(e)}};
+ const pull=async()=>{if(working)return;const n=++seq;try{
   const st=must(await db.from('er_state').select('data').eq('id','current').maybeSingle());
   document.body.style.setProperty('--u',okSize(st&&st.data.size)/100+'vw');
   const id=st&&st.data.run;if(!id){if(n==seq){box.innerHTML=html='';if(mini)mini.show(null)}return}
   const r=must(await db.from('er_runs').select('data').eq('id',id).maybeSingle());
-  await loadEdits();if(n!=seq||!r)return;S=clean(r.data);
-  const h=overlay(false);if(h!=html){box.innerHTML=overlay(last!==null&&S.last&&S.last!=last);html=h}last=S.last;try{mapNow()}catch(e){console.error(e)}
+  await loadEdits();if(n!=seq||!r)return;S=clean(r.data);paint();
  }catch(e){console.error(e)}};
+ // Hotkeys: the OBS script "elden_ring_hotkeys.lua" sends er-checklist events with cmd next or back. Presses wait in q until they are saved.
+ const press=c=>{if(c=='next'){const x=next(1)[0];if(!x)return;tickIt(x);roll()}
+  else{const x=lastTicked();if(!x)return;const t=S.done[x[0]];for(const id in S.done)if(S.done[id]==t)delete S.done[id];const l=lastTicked();S.last=l?l[0]:0;if(where[x[0]]<S.cur)S.cur=where[x[0]]}
+  S.at=D[S.cur].first};
+ const work=async()=>{if(working)return;working=true;seq++;let tag='';
+  while(q.length){try{
+   const st=must(await db.from('er_state').select('data').eq('id','current').maybeSingle()),id=st&&st.data.run;if(!id){q.length=0;break}
+   const r=must(await db.from('er_runs').select('data').eq('id',id).maybeSingle());if(!r){q.length=0;break}
+   S=clean(JSON.parse(JSON.stringify(r.data)));if(tag&&r.data.by==tag){q.splice(0,q.n);tag='';paint();continue} // the last save did arrive
+   q.n=q.length;q.slice().forEach(press);paint();tag='keys'+ME+Date.now();
+   must(await db.from('er_runs').upsert({id,data:{...r.data,...S,by:tag},updated_at:new Date().toISOString()}));q.splice(0,q.n);tag=''
+  }catch(e){console.error(e);await new Promise(r=>setTimeout(r,2000))}}
+  working=false;pull()};
+ addEventListener('er-checklist',e=>{const c=e.detail&&e.detail.cmd;if(c=='next'||c=='back'){q.push(c);work()}});
  await pull();maps();
  db.channel('er-obs').on('postgres_changes',{event:'*',schema:'public',table:'er_runs'},pull).on('postgres_changes',{event:'*',schema:'public',table:'er_state'},pull).on('postgres_changes',{event:'*',schema:'public',table:'er_items'},pull).subscribe(s=>{if(s=='SUBSCRIBED')pull()});
  setInterval(pull,10000)}
 
 /* ---------- saving ---------- */
-let dirty=0,busy=false,timer;
+let dirty=0,busy=false,timer,base=null,epoch=0;
+// base is the run as last read or saved. Ticks made elsewhere since then (hotkeys, another tab) are kept: only what changed here is put on top.
+const copy=o=>JSON.parse(JSON.stringify(o));
+const merge=(b,m,t)=>{const o={...copy(t)};for(const k of['done','skip']){o[k]={...(t[k]||{})};for(const id of new Set([...Object.keys(b[k]||{}),...Object.keys(m[k]||{})]))if((b[k]||{})[id]!=(m[k]||{})[id]){if((m[k]||{})[id])o[k][id]=m[k][id];else delete o[k][id]}}
+ if(m.last!=b.last)o.last=m.last;if(m.at!=b.at){o.at=m.at;o.cur=m.cur}return o};
 const say=(t,bad)=>{$('save').textContent=t;$('save').classList.toggle('bad',!!bad)};
-const keep=()=>{try{dirty?localStorage.setItem('er-unsaved',JSON.stringify({run,S})):localStorage.removeItem('er-unsaved')}catch(e){}};
-function save(){S.at=D[S.cur].first;dirty++;keep();say('Saving');clearTimeout(timer);timer=setTimeout(push,250)}
+const keep=()=>{try{dirty?localStorage.setItem('er-unsaved',JSON.stringify({run,S,base})):localStorage.removeItem('er-unsaved')}catch(e){}};
+function save(){S.at=D[S.cur].first;dirty++;epoch++;keep();say('Saving');clearTimeout(timer);timer=setTimeout(push,250)}
 async function push(){
- if(busy||!dirty)return;busy=true;const n=dirty,id=run;
- try{const meta=runs.find(r=>r.id==id).data,data={name:meta.name,created:meta.created,...S,by:ME};
-  must(await db.from('er_runs').upsert({id,data,updated_at:new Date().toISOString()}));
+ if(busy||!dirty)return;busy=true;const id=run;let n=dirty;
+ try{const now=must(await db.from('er_runs').select('data').eq('id',id).maybeSingle());n=dirty;
+  if(now&&base&&now.data.by!=base.by){const f=view==S.cur;S=clean(merge(base,S,now.data));if(f)view=S.cur;undo=[];draw()}
+  const meta=runs.find(r=>r.id==id).data,data={name:meta.name,created:meta.created,...S,by:ME};
+  const sent=copy(data);must(await db.from('er_runs').upsert({id,data:sent,updated_at:new Date().toISOString()}));base=sent;epoch++;
   runs.find(r=>r.id==id).data=data;if(dirty==n)dirty=0;keep();say(dirty?'Saving':'All changes saved');
  }catch(e){console.error(e);say('Not saved yet. Trying again. Your ticks are safe on this device.',1);clearTimeout(timer);timer=setTimeout(push,4000);busy=false;return}
  busy=false;if(dirty)push()}
@@ -521,24 +585,25 @@ async function point(id){must(await db.from('er_state').upsert({id:'current',dat
 /* ---------- checklist ---------- */
 function draw(){
  const fo=document.activeElement,fi=fo&&fo.closest('.ed')&&fo.id,fs=fi&&[fo.selectionStart,fo.selectionEnd];
- const n=all.filter(x=>S.done[x[0]]).length,miss=all.filter(x=>S.skip[x[0]]&&!S.done[x[0]]).length,up=next(1)[0];
+ const every=all.filter(x=>!isG(x)),n=every.filter(x=>S.done[x[0]]).length,miss=every.filter(x=>S.skip[x[0]]&&!S.done[x[0]]).length,up=next(1)[0];
  $('mini').innerHTML=overlay(false);
- $('now').innerHTML=`<p class="dim">You are in</p><h2>${E(area(D[S.cur]))}</h2><p>${up?'Next: '+E(name(up)):ending()}</p><div class="meter"><i style="width:${n/all.length*100}%"></i></div><p class="dim">${n.toLocaleString()} of ${all.length.toLocaleString()} done, ${miss} missed</p>`;
+ $('now').innerHTML=`<p class="dim">You are in</p><h2>${E(area(D[S.cur]))}</h2><p>${up?'Next: '+E(name(up)):ending()}</p><div class="meter"><i style="width:${n/every.length*100}%"></i></div><p class="dim">${n.toLocaleString()} of ${every.length.toLocaleString()} done, ${miss} missed</p>`;
  $('runs').innerHTML=runs.map(r=>`<option value="${E(r.id)}">${E(r.data.name||'Run')}</option>`).join('');$('runs').value=run;
  const st=$('nav').scrollTop;
- $('nav').innerHTML=D.map((s,i)=>`<button data-v="${i}" aria-current="${i==view}" class="${nDone(s)==s.i.length?'full':''}"><span>${E(area(s))}</span><small>${i==S.cur?'Here now':nDone(s)+'/'+s.i.length}</small></button>`).join('');$('nav').scrollTop=st;
- $('pick').innerHTML=D.map((s,i)=>`<option value="${i}">${E(area(s))} (${nDone(s)}/${s.i.length})</option>`).join('');$('pick').value=view;
+ $('nav').innerHTML=D.map((s,i)=>`<button data-v="${i}" aria-current="${i==view}" class="${nDone(s)==counted(s).length?'full':''}"><span>${E(area(s))}</span><small>${i==S.cur?'Here now':nDone(s)+'/'+counted(s).length}</small></button>`).join('');$('nav').scrollTop=st;
+ $('pick').innerHTML=D.map((s,i)=>`<option value="${i}">${E(area(s))} (${nDone(s)}/${counted(s).length})</option>`).join('');$('pick').value=view;
  const q=$('q').value.trim().toLowerCase(),f=$('show').value,wide=q||f=='miss'||f=='gone';
  let L=f=='gone'?gone:wide?all:D[view].i;if(q)L=L.filter(x=>(name(x)+' '+sub(x)).toLowerCase().includes(q));
- if(f=='left')L=L.filter(x=>!S.done[x[0]]);if(f=='miss')L=L.filter(x=>S.skip[x[0]]&&!S.done[x[0]]);
+ if(f=='left')L=L.filter(x=>!S.done[x[0]]);if(f=='miss')L=L.filter(x=>!isG(x)&&S.skip[x[0]]&&!S.done[x[0]]);
  $('head').innerHTML=wide?`<h2>${f=='gone'?'Removed items':q?'Search results':'Missed so far'}</h2><p class="dim">${L.length>150?'First 150 of ':''}${L.length} found</p>`:
  `<h2>${E(area(D[view]))}</h2><div class="row"><button id="rename">Rename area</button><button id="additem">Add item</button><button id="addarea">Add area</button>${view==S.cur?(view<D.length-1?'<button class="go" id="move">Move on to next area</button>':''):'<button class="go" id="here">I’m here now</button>'}</div>${[akey(D[view]),'new:'+endOf(view)].includes(editing)?form():''}`;
  $('items').innerHTML=L.slice(0,150).map(x=>{const below=editing=='add:'+x[0]?form():'';if(editing==x[0]||editing=='split:'+x[0])return form();
  if(f=='gone')return `<div class="it"><div style="padding:10px 0"><b>${E(name(x))}</b><small>${E(sub(x))}</small></div><div class="acts"><button data-back="${x[0]}">Put back</button></div></div>`;const on=!!S.done[x[0]],sk=S.skip[x[0]]&&!on,t=sub(x);
- const can=!wide&&f=='all',V=D[view],k=can?V.i.indexOf(x):0,one=V.i.length<2;
-  return `<div class="it ${on?'on':''} ${x[4]=='b'?'boss':''}" data-id="${x[0]}">${can?`<span class="grip" draggable="${V.i.length>1}" data-g="${x[0]}" title="Drag to move" aria-hidden="true"></span>`:''}<label><input type="checkbox" id="i${x[0]}" data-r="${x[0]}" ${on?'checked':''}><span><b>${E(name(x))}</b>${t?`<small>${E(t)}</small>`:''}</span></label><div class="acts">${on?'':`<button data-s="${x[0]}">${sk?'Missed, put back':'Skip for now'}</button>`}${can?`<button class="mv" data-mv="-1:${x[0]}" aria-label="Move ${E(name(x))} up" title="${k||!view?'Move up':'Move to the area above'}" ${(k==0&&(one||!view))?'disabled':''}>↑</button><button class="mv" data-mv="1:${x[0]}" aria-label="Move ${E(name(x))} down" title="${k<V.i.length-1||view==D.length-1?'Move down':'Move to the area below'}" ${(k==V.i.length-1&&(one||view==D.length-1))?'disabled':''}>↓</button>`:''}<button data-e="${x[0]}" aria-label="Edit ${E(name(x))}">Edit</button>${MAPS?`<a href="?map=${x[0]}" target="er-map" style="color:var(--dim);font-size:15px;padding:10px 8px" aria-label="Map for ${E(name(x))}">Map</a>`:''}</div></div>`+below}).join('')||'<p class="dim" style="padding:20px 0">Nothing here. Change the filter or search to see more.</p>';
+ const kd=kind(x),kid=isSub(x),note=kid?'Comes with '+name(by[parent[x[0]]]):kd=='tele'?'Teleport to a Site of Grace':kd=='grace'?'Site of Grace, shown on the map path':'';
+ const can=!wide&&f=='all',V=D[view],G=can?(kid?V.i:V.i.filter(y=>!isSub(y))):[],k=can?G.indexOf(x):0,one=G.length<2;
+  return `<div class="it ${on?'on':''} ${x[4]=='b'?'boss':''} ${kid?'kid':''} ${isG(x)?'grc':''}" data-id="${x[0]}">${can?`<span class="grip" draggable="${!one}" data-g="${x[0]}" title="Drag to move" aria-hidden="true"></span>`:''}<label><input type="checkbox" id="i${x[0]}" data-r="${x[0]}" ${on?'checked':''}><span><b>${E(name(x))}</b>${note?`<small class="kind">${E(note)}</small>`:''}${t?`<small>${E(t)}</small>`:''}</span></label><div class="acts">${on||isG(x)||kid?'':`<button data-s="${x[0]}">${sk?'Missed, put back':'Skip for now'}</button>`}${can?`<button class="mv" data-mv="-1:${x[0]}" aria-label="Move ${E(name(x))} up" title="${k||!view?'Move up':'Move to the area above'}" ${(k==0&&(one||!view))?'disabled':''}>↑</button><button class="mv" data-mv="1:${x[0]}" aria-label="Move ${E(name(x))} down" title="${k<G.length-1||view==D.length-1?'Move down':'Move to the area below'}" ${(k==G.length-1&&(one||view==D.length-1))?'disabled':''}>↓</button>`:''}<button data-e="${x[0]}" aria-label="Edit ${E(name(x))}">Edit</button>${MAPS&&!kid?`<a href="?map=${x[0]}" target="er-map" style="color:var(--dim);font-size:15px;padding:10px 8px" aria-label="Map for ${E(name(x))}">Map</a>`:''}</div></div>`+below}).join('')||'<p class="dim" style="padding:20px 0">Nothing here. Change the filter or search to see more.</p>';
  $('undo').disabled=!undo.length;
- if(fi&&$(fi)&&editing){$(fi).focus({preventScroll:true});$(fi).setSelectionRange(...fs)}}
+ if(fi&&$(fi)&&editing){$(fi).focus({preventScroll:true});$(fi).setSelectionRange&&$(fi).setSelectionRange(...fs)}}
 /* ---------- editing text ---------- */
 // editing is an item id, area-<id> (rename), add:<id> (new item below), split:<id> (new area starting here) or new:<id> (new area after).
 let editing=null,draft=null,saving=false;
@@ -547,9 +612,10 @@ function form(){
  const [m,id]=editing.includes?.(':')?editing.split(':'):[String(editing).startsWith('area-')?'area':'item',String(editing)],e=edits[id]||{};
  const inp=(k,l,n=140)=>`<label>${l}<input type="text" name="${k}" id="ed${k}" maxlength="${n}" value="${E(draft[k]||'')}"></label>`;
  const item=inp('n',m=='new'?'First item in it':'Name')+inp('p','Place, shown under the name in the video')+`<label>Details, shown only on this page<textarea name="d" id="edd" rows="2" maxlength="600">${E(draft.d||'')}</textarea></label>`;
+ const pickKind=`<label>What it is<select name="k" id="edk">${[['','Item or boss'],['sub','Comes with the item above (a drop or reward)'],['grace','Site of Grace on the way'],['tele','Teleport to a Site of Grace']].map(([v,l])=>`<option value="${v}" ${(draft.k||'')==v?'selected':''}>${l}</option>`).join('')}</select></label>`;
  const x=(k,l)=>`<button type="button" data-x="${k}">${l}</button>`;
- return `<form class="ed" style="width:100%">${m=='item'||m=='add'?item:inp('a',m=='area'?'Area name':'New area name')+(m=='new'?item:'')}<div class="row"><button class="go">${{item:'Save changes',area:'Save changes',add:'Add item',split:'Start area here',new:'Add area'}[m]}</button>${x('cancel','Cancel')}${
- m=='item'?x('add','Add item below')+(aw[id]!=null||home[id]!=D[where[id]].first||D[where[id]].i[0][0]==id?'':x('split','Start new area here'))+(e.n&&e.after==null?x('restore','Restore original text'):'')+x('remove','Remove item'):''}${
+ return `<form class="ed" style="width:100%">${m=='item'||m=='add'?item+pickKind:inp('a',m=='area'?'Area name':'New area name')+(m=='new'?item:'')}<div class="row"><button class="go">${{item:'Save changes',area:'Save changes',add:'Add item',split:'Start area here',new:'Add area'}[m]}</button>${x('cancel','Cancel')}${
+ m=='item'?x('add','Add item below')+(isSub(by[id])||aw[id]!=null||home[id]!=D[where[id]].first||D[where[id]].i[0][0]==id?'':x('split','Start new area here'))+(e.n&&e.after==null?x('restore','Restore original text'):'')+x('remove','Remove item'):''}${
  m=='area'?(e.brk?x('merge','Merge into area above'):e.n?x('restore','Restore original text'):''):''}</div></form>`}
 function edit(id,d){editing=id;draft=d;draw();const q=()=>$('body').querySelector('.ed input');
  if(!q()){$('q').value='';$('show').value='all';view=where[String(id).split(':').pop()]??view;draw()} // a filter was hiding the row
@@ -564,11 +630,17 @@ const mpush=async()=>{if(mbusy||!held.size)return;mbusy=true;const rows=[...held
  catch(e){console.error(e);mbusy=false;say('Move not saved yet. Trying again. Keep this page open.',1);clearTimeout(mtimer);mtimer=setTimeout(mpush,4000)}};
 // Put an item before (or after) another one, in whatever area that one is.
 function moveTo(id,other,after){
- const a=D[where[id]],b=D[where[other]];if(!a||!b||id==other||saving||(a!=b&&a.i.length<2))return;
- const A=a.ids.filter(q=>q!=id),B=a==b?A:[...b.ids],me=by[id][0];B.splice(B.findIndex(q=>q==other)+(after?1:0),0,me);
+ const a=D[where[id]],b=D[where[other]],kid=isSub(by[id]),was=parent[id];if(!a||!b||id==other||saving)return;
+ const at=(l,q)=>l.findIndex(i=>i==q),ks=kidsFor(id),from=at(a.ids,id),me=ks.length?a.ids.slice(from,at(a.ids,ks[ks.length-1])+1):[by[id][0]];
+ if(me.some(i=>i==other)||(a!=b&&me.length>=a.i.length))return;
+ const A=a.ids.filter(q=>!me.includes(q)),B=a==b?A:[...b.ids];let i=at(B,other)+(after?1:0);
+ if(!kid){const g=parent[other]??(after&&kidsFor(other).length?other:null);if(g!=null)i=at(B,kidsFor(g)[kidsFor(g).length-1])+1} // never between an item and what comes with it
+ B.splice(i,0,...me);
  for(const[z,o]of a==b?[[a,A]]:[[a,A],[b,B]]){const k=akey(z);edits[k]={...edits[k],o};held.add(k)}
- fresh=true;rebuild();const c=S.cur;roll();view=where[id];if(S.cur!=c||S.at!=D[S.cur].first)save();draw();navTo();say('Saving');clearTimeout(mtimer);mtimer=setTimeout(mpush,300)}
-function step(id,d){const v=where[id],l=D[v].i,k=l.findIndex(x=>x[0]==id),n=l[k+d];
+ fresh=true;rebuild();
+ if(kind(by[id])=='sub'&&parent[id]!=was){edits[id]={...edits[id],k:'item'};held.add(String(id));fresh=true;rebuild()} // moved away from its group: now an item of its own
+ const c=S.cur;roll();view=where[id];if(S.cur!=c||S.at!=D[S.cur].first)save();draw();navTo();say('Saving');clearTimeout(mtimer);mtimer=setTimeout(mpush,300)}
+function step(id,d){const v=where[id],l=isSub(by[id])?D[v].i:D[v].i.filter(x=>!isSub(x)),k=l.findIndex(x=>x[0]==id),n=l[k+d];
  if(n)moveTo(id,n[0],d>0);else if(D[v+d]&&l.length>1){const m=D[v+d].i;moveTo(id,d>0?m[0][0]:m[m.length-1][0],d<0)}else return;
  const b=$('items').querySelector(`[data-mv="${d}:${id}"]`);if(b&&!b.disabled)b.focus({preventScroll:true});$('i'+id)?.closest('.it').scrollIntoView({block:'nearest'})}
 $('items').addEventListener('click',e=>{const m=e.target.dataset.mv;if(m){const[d,id]=m.split(':');step(id,+d)}});
@@ -582,7 +654,7 @@ addEventListener('beforeunload',e=>{if(held.size)e.preventDefault()});
 const closeEdit=()=>{editing=draft=null;draw()};
 async function saveRows(rows,then){
  if(saving)return;saving=true;const was=editing;rows=rows.map(([id,data])=>({id:String(id),data}));say('Saving');
- try{must(await db.from('er_items').upsert(rows).select('id,data,updated_at')).forEach(take);const shape=rows.some(r=>r.data.brk||r.data.after!=null||r.data.x)||then;
+ try{must(await db.from('er_items').upsert(rows).select('id,data,updated_at')).forEach(take);const shape=rows.some(r=>r.data.brk||r.data.after!=null||r.data.x||r.data.k)||then;
   if(editing==was)editing=draft=null;rebuild();
   if(shape){undo=[];const c=S.cur,v=view;roll();view=v;if(S.cur!=c||S.at!=D[S.cur].first)save()}
   if(then)view=(then[0]=='@'?aw[then.slice(1)]:where[then])??view;draw();navTo();say(dirty?'Saving':'All changes saved')}
@@ -594,27 +666,30 @@ $('body').addEventListener('submit',e=>{const f=e.target.closest('.ed');if(!f)re
  const t=k=>(draft[k]||'').replace(/\s+/g,' ').trim(),ed=String(editing),i=ed.indexOf(':'),m=i<0?(ed.startsWith('area-')?'area':'item'):ed.slice(0,i),id=ed.slice(i+1);
  const lack=[m!='item'&&m!='add'?'a':'',m!='area'&&m!='split'?'n':''].filter(Boolean).find(k=>!t(k));
  if(lack){say('Give it a name before saving.',1);if(e.submitter)e.submitter.disabled=false;$('ed'+lack).focus();return}
- const txt={n:t('n'),p:t('p'),d:t('d')},nid='n'+Date.now();
+ const txt={n:t('n'),p:t('p'),d:t('d')},nid='n'+Date.now(),K=draft.k||'';
+ if(m=='item'&&K!=kind(by[id]))txt.k=K||'item';if(m=='add'&&K)txt.k=K;
+ // A new row never lands between an item and what comes with it.
+ const g=m=='add'?(isSub(by[id])?(K=='sub'?null:parent[id]):id):null,spot=g!=null&&kidsFor(g).length?String(kidsFor(g).slice(-1)[0]):id;
  const go=m=='item'?saveRows([[id,{...edits[id],...txt}]]):m=='area'?saveRows([[id,{...edits[id],n:t('a')}]]):
-  m=='add'?saveRows([[nid,{...txt,after:id}]]):m=='split'?saveRows(splitRows(id,t('a')),'@'+id):
+  m=='add'?saveRows([[nid,{...txt,after:spot}]]):m=='split'?saveRows(splitRows(id,t('a')),'@'+id):
   saveRows([[nid,{...txt,after:id}],['area-'+nid,{n:t('a'),brk:1,o:[nid]}]],'@'+nid);
  go.then(()=>{if(e.submitter)e.submitter.disabled=false})});
 $('body').addEventListener('click',e=>{const x=e.target.dataset.x,id=editing;
  if(x=='cancel')closeEdit();
- if(x=='restore')saveRows([[id,{...(edits[id].x&&{x:1}),...(edits[id].o&&{o:edits[id].o})}]]);
+ if(x=='restore')saveRows([[id,{...(edits[id].x&&{x:1}),...(edits[id].k&&{k:edits[id].k}),...(edits[id].o&&{o:edits[id].o})}]]);
  if(x=='merge')saveRows(mergeRows(id),D[aw[id.slice(5)]].i[0][0]+'');
- if(x=='remove')saveRows([[id,{...edits[id],x:1}]],D[view].ids.find(k=>k!=id));
+ if(x=='remove')saveRows([[id,{...edits[id],x:1}],...kidsFor(id).map(i=>[i,{...edits[i],k:'item'}])],D[view].ids.find(k=>k!=id));
  if(x=='add')edit('add:'+id,{});if(x=='split')edit('split:'+id,{});
  const back=e.target.dataset.back;if(back){const{x:_,...d}=edits[back];saveRows([[back,d]],back)}
- const i=e.target.dataset.e;if(i){const o=by[i],w=ed(o);edit(o[0],w?{n:w.n,p:w.p||'',d:w.d||''}:{n:nm(o)[0],p:place(o),d:[o[3]!=place(o)?o[3]:'',o[2]].filter(Boolean).join('. ')})}
+ const i=e.target.dataset.e;if(i){const o=by[i],w=ed(o);edit(o[0],w?{k:kind(o),n:w.n,p:w.p||'',d:w.d||''}:{k:kind(o),n:nm(o)[0],p:place(o),d:[o[3]!=place(o)?o[3]:'',o[2]].filter(Boolean).join('. ')})}
  if(e.target.id=='rename')edit(akey(D[view]),{a:area(D[view])});
  if(e.target.id=='additem')edit('add:'+D[view].i[D[view].i.length-1][0],{});
  if(e.target.id=='addarea')edit('new:'+endOf(view),{})});
 const act=f=>{undo.push(JSON.stringify([S,D[view].first]));if(undo.length>50)undo.shift();f();save();draw()};
-const roll=()=>{const was=S.cur;while(S.cur<D.length-1&&!D[S.cur].i.some(open))S.cur++;if(S.cur!=was)view=S.cur};
+const roll=()=>{const was=S.cur;while(S.cur<D.length-1&&!D[S.cur].i.some(x=>open(x)&&!isG(x)))S.cur++;if(S.cur!=was)view=S.cur};
 const navTo=()=>{const b=$('nav').querySelector('[aria-current=true]');if(b)$('nav').scrollTop=b.offsetTop-150};
 const go=v=>{view=v;$('q').value='';if(['miss','gone'].includes($('show').value))$('show').value='all';draw()};
-function use(r){run=r.id;S=clean(r.data);view=S.cur;undo=[];$('body').hidden=false;$('new').hidden=true;draw();navTo()}
+function use(r){run=r.id;base=copy(r.data);S=clean(copy(r.data));view=S.cur;undo=[];$('body').hidden=false;$('new').hidden=true;draw();navTo()}
 function ask(){$('new').hidden=false;$('cancel').hidden=!runs.length;$('rname').value='Completionist run '+(runs.length+1);$('rname').focus()}
 
 async function appStart(){
@@ -624,18 +699,19 @@ async function appStart(){
  }catch(e){console.error(e);say('Could not reach your saved runs. Trying again.',1);setTimeout(appStart,5000);return}
  let u=null;try{u=JSON.parse(localStorage.getItem('er-unsaved'))}catch(e){}
  const back=u&&runs.find(r=>r.id==u.run);
- if(runs.length){use(back||runs.find(r=>r.id==wanted)||runs[0]);if(back){S=clean(u.S);view=S.cur;draw();save();if(wanted!=run)point(run).catch(console.error)}else say('All changes saved')}
+ if(runs.length){use(back||runs.find(r=>r.id==wanted)||runs[0]);if(back){S=clean(u.S);base=u.base||blank();view=S.cur;draw();save();if(wanted!=run)point(run).catch(console.error)}else say('All changes saved')}
  else{say('No runs yet');ask()}
- db.channel('er-app').on('postgres_changes',{event:'*',schema:'public',table:'er_runs'},async p=>{
-  const id=p.new&&p.new.id;if(!id)return;let r;try{r=must(await db.from('er_runs').select('id,data').eq('id',id).maybeSingle())}catch(e){return}
-  if(!r||r.data.by==ME)return;const i=runs.findIndex(x=>x.id==id);i<0?runs.push(r):runs[i]=r;
-  if(id==run){if(!dirty){const follow=view==S.cur;S=clean(r.data);if(follow)view=S.cur;undo=[];draw()}}else if(run)draw()}).on('postgres_changes',{event:'*',schema:'public',table:'er_items'},async()=>{try{if(await loadEdits()&&run)draw()}catch(e){console.error(e)}}).subscribe()}
+ const look=async id=>{const e=epoch;let r;try{r=must(await db.from('er_runs').select('id,data').eq('id',id).maybeSingle())}catch(x){return}
+  if(!r||r.data.by==ME||e!=epoch)return;const i=runs.findIndex(x=>x.id==id);if(i>=0&&JSON.stringify(runs[i].data)==JSON.stringify(r.data))return;i<0?runs.push(r):runs[i]=r;
+  if(id==run){if(!dirty&&!busy){const f=view==S.cur;base=copy(r.data);S=clean(copy(r.data));if(f)view=S.cur;undo=[];draw();if(f)navTo()}}else if(run)draw()};
+ setInterval(()=>{if(run&&!dirty&&!busy)look(run)},10000);
+ db.channel('er-app').on('postgres_changes',{event:'*',schema:'public',table:'er_runs'},p=>{if(p.new&&p.new.id)look(p.new.id)}).on('postgres_changes',{event:'*',schema:'public',table:'er_items'},async()=>{try{if(await loadEdits()&&run)draw()}catch(e){console.error(e)}}).subscribe()}
 
 $('nav').onclick=e=>{const b=e.target.closest('[data-v]');if(b)go(+b.dataset.v)};
 $('pick').onchange=e=>go(+e.target.value);
-$('items').onchange=e=>{const r=e.target.dataset.r;if(!r)return;act(()=>{if(e.target.checked){S.done[r]=Date.now();S.last=isNaN(r)?r:+r;roll()}else{delete S.done[r];if(S.last==r)S.last=0}});$('i'+r)?.focus({preventScroll:true});navTo()};
-$('items').onclick=e=>{const r=e.target.dataset.s;if(r)act(()=>{if(S.skip[r])delete S.skip[r];else{S.skip[r]=1;roll()}})};
-$('head').onclick=e=>{if(e.target.id=='move')act(()=>{D[S.cur].i.forEach(x=>{if(open(x))S.skip[x[0]]=1});S.cur++;roll();view=S.cur});
+$('items').onchange=e=>{const r=e.target.dataset.r;if(!r)return;act(()=>{if(e.target.checked){tickIt(by[r]);roll()}else untickIt(by[r])});$('i'+r)?.focus({preventScroll:true});navTo()};
+$('items').onclick=e=>{const r=e.target.dataset.s;if(r)act(()=>{const ids=[r,...kidsFor(r)];if(S.skip[r])ids.forEach(i=>delete S.skip[i]);else{ids.forEach(i=>{if(!S.done[i])S.skip[i]=1});roll()}})};
+$('head').onclick=e=>{if(e.target.id=='move')act(()=>{D[S.cur].i.forEach(x=>{if(open(x)&&!isG(x))S.skip[x[0]]=1});S.cur++;roll();view=S.cur});
  if(e.target.id=='here')act(()=>{S.cur=view});if(/^(move|here)$/.test(e.target.id))navTo()};
 $('q').oninput=draw;$('show').onchange=draw;
 $('undo').onclick=()=>{if(!undo.length)return;const[o,v]=JSON.parse(undo.pop());S=clean(o);view=aw[v]??where[v]??S.cur;save();draw();navTo()};
@@ -651,6 +727,8 @@ $('new').onsubmit=async e=>{e.preventDefault();const b=e.submitter;if(b)b.disabl
  }catch(x){console.error(x);say('Could not start the run. Check your connection and try again.',1)}
  if(b)b.disabled=false};
 addEventListener('beforeunload',e=>{if(dirty)e.preventDefault()});
+// Brent's mouse side buttons are his OBS hotkeys, so they must not also send Chrome back or forward from here.
+for(const t of['mousedown','mouseup','auxclick'])addEventListener(t,e=>{if(e.button==3||e.button==4)e.preventDefault()},true);
 
 rebuild();
 try{db=supabase.createClient(URL_,KEY_);OBS?obsStart():MAPMODE?mapStart():appStart()}

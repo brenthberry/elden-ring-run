@@ -67,7 +67,7 @@ body.obs{background:transparent!important;overflow:hidden;--u:1vw}
 .gem.now{background:linear-gradient(135deg,#fff 50%,#4bb9f0 50%);border-color:#fff;box-shadow:0 0 0 3px #06182c,0 0 16px 6px #7be0ff}
 .gem.now.boss{background:linear-gradient(135deg,#fff 50%,#ff8d70 50%);box-shadow:0 0 0 3px #06182c,0 0 16px 6px #ff8d70}
 .tick{display:block;border-radius:50%;background:#7be0ff;border:2px solid #06182c}.tick.sel,.way.sel{outline:3px solid #fff;outline-offset:2px;border-radius:50%}
-.way{display:block}.way svg{display:block;width:100%;height:100%;overflow:visible}
+.way.goal{filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 9px #7be0ff)}.way{display:block}.way svg{display:block;width:100%;height:100%;overflow:visible}
 #maped{display:grid;grid-template-columns:400px minmax(0,1fr);height:100vh}
 #side{overflow-y:auto;padding:16px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:14px}
 #side h1{font-size:26px}#side select,#side input[type=search]{width:100%}
@@ -431,7 +431,9 @@ const ed=x=>{const e=edits[x[0]];return e&&e.n?e:null};
 const visit=x=>QV[x[0]],npcOf=x=>visit(x)?QUESTS[visit(x)[0]][0]:'';
 const name=x=>{const v=visit(x),n=ed(x)?ed(x).n:nm(x)[0];return !v||QKEEP.has(+x[0])||ed(x)&&n!=npcOf(x)&&n!=nm(x)[0]?n:npcOf(x)+' - '+v[1][1]};
 // The two halves of that name, and the longer explanation (w in the edit row).
-const who=x=>{const n=name(x),q=npcOf(x);return q&&n.startsWith(q+' - ')?q:n},label=x=>{const n=name(x),q=npcOf(x);return q&&n.startsWith(q+' - ')?n.slice(q.length+3):visit(x)?visit(x)[1][1]:n};
+// Melina's talks at a Site of Grace split the same way, though they aren't in QUESTS.
+const talker=x=>npcOf(x)||(/^Melina - ./.test(name(x))&&graceOf(x)?'Melina':'');
+const who=x=>{const n=name(x),q=talker(x);return q&&n.startsWith(q+' - ')?q:n},label=x=>{const n=name(x),q=talker(x);return q&&n.startsWith(q+' - ')?n.slice(q.length+3):visit(x)?visit(x)[1][1]:n};
 const why=x=>{const w=(edits[x[0]]||{}).w;return w!=null?w:visit(x)?visit(x)[1][2]:''};
 place=x=>ed(x)?ed(x).p||'':nm(x)[1]||x[3];
 const sub=x=>{const e=ed(x);if(e)return[e.p,e.d].filter(Boolean).join('. ');const p=nm(x)[1];return[p&&!x[3].includes(p)?p:'',x[3],x[2]].filter(Boolean).join('. ')};
@@ -549,7 +551,7 @@ function levelView(flash){
  return `<div class="ov lvl ${flash?'got':''}"><div class="sec">Leveling Up</div><ul>${n?li(R[n-1],'done'):''}${x?li(x,'now')+R.slice(n+1,n+4).map(r=>li(r,'')).join(''):'<li class="now">Plan complete</li>'}</ul><div class="lvs"><b>Level ${lvAt()}</b><dl>${STATS.map(k=>`<div class="${x&&x.s==k?'t':''}"><dt>${k}</dt><dd>${o[k]??''}</dd></div>`).join('')}</dl></div></div>`}
 const lvHeld=new Set(),lvVer={}; // plans changed here and not saved yet, and when each saved plan was last seen
 const takeLevel=r=>{const k=r.id.slice(6),t=Date.parse(r.updated_at);if(lvHeld.has(k)||t<(lvVer[k]||0))return;if(t)lvVer[k]=t;if(JSON.stringify(PLANS[k])!=JSON.stringify(r.data)){if(r.data&&Array.isArray(r.data.rows)&&r.data.rows.length)PLANS[k]=r.data;else delete PLANS[k];mapFresh=true}};
-const takeMap=r=>{const id=r.id.slice(4),d=r.data||{};const t=Date.parse(r.updated_at);if(waiting.has(id)||t<(ver[id]||0))return;if(t)ver[id]=t;if(JSON.stringify(pins[id]||{})==JSON.stringify(d))return;if(real(d))pins[id]=d;else delete pins[id];mapFresh=true};
+const takeMap=r=>{const id=r.id.slice(4),d=r.data||{};const t=Date.parse(r.updated_at);if(waiting.has(id)||t<(ver[id]||0))return;if(t)ver[id]=t;if(lent.has(id)&&!real(d)||JSON.stringify(pins[id]||{})==JSON.stringify(d)&&!lent.has(id))return;lent.delete(id);if(real(d))pins[id]=d;else delete pins[id];mapFresh=true};
 // A row counts if it has a pin (m) or a path drawn before its pin is placed.
 const real=d=>!!(d.m||(d.pts&&d.pts.length)),pinned=id=>pins[id]&&pins[id].m?pins[id]:null;
 const waiting=new Set(),ver={}; // ver: when each saved pin was last seen, so a slow reply can't bring back an older one
@@ -561,7 +563,12 @@ const P=p=>[-p.y,p.x],sameSpot=(a,b)=>a.m==b.m&&a.x==b.x&&a.y==b.y;
 // Teleports, and a Site of Grace listed twice, use the pin of the same-named grace when they have none of their own.
 const pinOf=id=>{const x=by[id];if(pinned(id)||!x||!isG(x))return pinned(id);const n=norm(x),lo=kind(x)=='loc',t=all.find(y=>y!=x&&isG(y)&&(kind(y)=='loc')==lo&&pinned(y[0])&&norm(y)==n);return t?pins[t[0]]:null};
 // A merchant with no pin of its own starts with the pin and path of the first thing bought there.
-function adopt(){for(const p in kidsOf)if(isM(by[p])&&!ver[p]&&!waiting.has(String(p))){const k=kidsOf[p].find(i=>pinned(i));if(k!=null)pins[p]=JSON.parse(JSON.stringify(pins[k]));else delete pins[p]}}
+// Melina talks to you at a Site of Grace, so an item with her name right after one (or after another of hers there) shows the star, and uses the grace's pin unless Brent gave it its own. lent: items using one now.
+const lent=new Set(),graceOf=x=>{if(!x||isG(x)||isSub(x)||!/\bmelina\b/i.test(name(x)))return null;for(let i=all.indexOf(x)-1;i>=0;i--){const y=all[i];if(isSub(y))continue;if(/^(grace|tele)$/.test(kind(y)))return y;if(isG(y)||!/\bmelina\b/i.test(name(y)))return null}return null};
+const lend=()=>{for(const id of lent)if(!by[id]||!graceOf(by[id])){lent.delete(id);delete pins[id]}
+ for(const x of all){const g=graceOf(x),id=String(x[0]);if(!g||pins[id]&&!lent.has(id))continue;const p=pinOf(g[0]);if(p){pins[id]={m:p.m,x:p.x,y:p.y};lent.add(id)}else{lent.delete(id);delete pins[id]}}};
+const ownPin=id=>lent.has(id)?{}:pins[id]||{}; // what to save for an item: never a borrowed pin
+function adopt(){lend();for(const p in kidsOf)if(isM(by[p])&&!ver[p]&&!waiting.has(String(p))){const k=kidsOf[p].find(i=>pinned(i));if(k!=null)pins[p]=JSON.parse(JSON.stringify(pins[k]));else delete pins[p]}}
 // Sites of Grace and locations reached so far in this run, one per spot.
 const found=mid=>{const seen=new Set(),o=[];for(const x of all)if(isG(x)&&S.done[x[0]]){const p=pinOf(x[0]);if(!p||p.m!=mid)continue;const loc=kind(x)=='loc',key=loc+'|'+p.x+','+p.y;if(!seen.has(key)){seen.add(key);o.push({x:p.x,y:p.y,m:p.m,l:graceName(x),a:loc?'loc':'grace',key})}}return o};
 const prior=id=>{for(let i=all.findIndex(x=>x[0]==id)-1;i>=0;i--)if(!isSub(all[i])){const p=pinOf(all[i][0]);if(p)return p}return null};
@@ -622,7 +629,7 @@ function miniMap(el){
    F.forEach((q,i)=>{const o=px(q),w=q.l.length*fs*.29+2,box=[o.x-w,o.y+sz/2,o.x+w,o.y+sz/2+fs*1.15],lab=!taken.some((t,j)=>j!=i&&hit(t,box));if(lab)taken.push(box);const key=mid+q.key;now.add(key);
     L.marker(P(q),{icon:named(q,sz,lab,shownIcons&&!shownIcons.has(key)?'pop':''),interactive:false,zIndexOffset:400}).addTo(lay)});
    shownIcons=new Set([...(shownIcons||[]),...now]);for(const q of shownIcons)if(q.startsWith(mid)&&!now.has(q))shownIcons.delete(q);
-   if(end.i==null)L.marker(P(end),{icon:gem('now '+(by[id]&&by[id][4]=='b'?'boss':''),20*k),interactive:false,zIndexOffset:900}).addTo(lay);
+   if(end.i==null)L.marker(P(end),{icon:graceOf(by[id])?way('grace',34*k,'goal'):gem('now '+(by[id]&&by[id][4]=='b'?'boss':''),20*k),interactive:false,zIndexOffset:900}).addTo(lay);
    if(jump||moved)m.setView(c,z,{animate:false});else m.flyTo(c,z,{duration:1.6});
    const w=g[0].t=='warp'?g[0]:null,out=end.t?end:null;
    cap.textContent=w?'Warp to '+(w.l||MAPS[mid].name):out?(out.l||WAYS[out.t]):MAPS[mid].name;el.classList.add('show')};
@@ -641,15 +648,15 @@ async function mapStart(){
   if(st){const r=must(await db.from('er_runs').select('data').eq('id',st.data.run).maybeSingle());run=st.data.run;if(r)S=r.data}
   await loadEdits();S=clean({...blank(),...S});rebuild()}catch(e){console.error(e);say('Could not reach your saved pins. Trying again.',1);setTimeout(()=>location.reload(),5000);return}
  let sel=null,tool='pin',pt=null,undo=[],timer,busy=false,ar=S.cur;
- try{const u=JSON.parse(localStorage.getItem('er-map-unsaved'))||{};for(const id in u){if(real(u[id]))pins[id]=u[id];else delete pins[id];waiting.add(id)}}catch(e){}
+ try{const u=JSON.parse(localStorage.getItem('er-map-unsaved'))||{};for(const id in u){if(real(u[id]))pins[id]=u[id];else delete pins[id];lent.delete(id);waiting.add(id)}}catch(e){}adopt();
  const big=makeMap('big',{minZoom:-4,wheelPxPerZoomLevel:90,doubleClickZoom:false,zoomSnap:.25}),lay=L.layerGroup().addTo(big),mini=miniMap($('mm'));
  const fit=id=>{big.use(id);big.setView([-MAPS[id].h/2,MAPS[id].w/2],-3,{animate:false})};
- const keep=()=>{try{const u={};waiting.forEach(id=>u[id]=pins[id]||{});waiting.size?localStorage.setItem('er-map-unsaved',JSON.stringify(u)):localStorage.removeItem('er-map-unsaved')}catch(e){}};
- const push=async()=>{if(busy||!waiting.size)return;busy=true;const rows=[...waiting].slice(0,200).map(id=>({id:'map-'+id,data:pins[id]||{}}));
-  try{must(await db.from('er_items').upsert(rows).select('id,updated_at')).forEach(r=>ver[r.id.slice(4)]=Date.parse(r.updated_at));rows.forEach(r=>{const id=r.id.slice(4);if(JSON.stringify(pins[id]||{})==JSON.stringify(r.data))waiting.delete(id)});keep();say(waiting.size?'Saving':'All changes saved');busy=false;if(waiting.size)push()}
+ const keep=()=>{try{const u={};waiting.forEach(id=>u[id]=ownPin(id));waiting.size?localStorage.setItem('er-map-unsaved',JSON.stringify(u)):localStorage.removeItem('er-map-unsaved')}catch(e){}};
+ const push=async()=>{if(busy||!waiting.size)return;busy=true;const rows=[...waiting].slice(0,200).map(id=>({id:'map-'+id,data:ownPin(id)}));
+  try{must(await db.from('er_items').upsert(rows).select('id,updated_at')).forEach(r=>ver[r.id.slice(4)]=Date.parse(r.updated_at));rows.forEach(r=>{const id=r.id.slice(4);if(JSON.stringify(ownPin(id))==JSON.stringify(r.data))waiting.delete(id)});adopt();keep();say(waiting.size?'Saving':'All changes saved');busy=false;if(waiting.size)push()}
   catch(e){console.error(e);busy=false;say('Not saved yet. Trying again. Your pins are safe on this device.',1);clearTimeout(timer);timer=setTimeout(push,4000)}};
- const change=(id,f,note=true)=>{id=String(id);if(note){undo.push([id,JSON.stringify(pins[id]||{})]);if(undo.length>100)undo.shift()}
-  const d=JSON.parse(JSON.stringify(pins[id]||{}));f(d);if(d.pts&&!d.pts.length)delete d.pts;if(real(d))pins[id]=d;else delete pins[id];waiting.add(id);keep();say('Saving');clearTimeout(timer);timer=setTimeout(push,400);draw()};
+ const change=(id,f,note=true)=>{id=String(id);if(note){undo.push([id,JSON.stringify(ownPin(id))]);if(undo.length>100)undo.shift()}
+  const d=JSON.parse(JSON.stringify(pins[id]||{}));f(d);if(d.pts&&!d.pts.length)delete d.pts;lent.delete(id);if(real(d))pins[id]=d;else delete pins[id];waiting.add(id);adopt();keep();say('Saving');clearTimeout(timer);timer=setTimeout(push,400);draw()};
  const R=e=>({m:big.which(),x:Math.round(Math.min(MAPS[big.which()].w,Math.max(0,e.lng))),y:Math.round(Math.min(MAPS[big.which()].h,Math.max(0,-e.lat)))});
  const before=prior,spots=l=>l.filter(x=>!isSub(x));
  // The preview shows the way to the next real item, since that is where viewers see a grace.
@@ -669,28 +676,28 @@ async function mapStart(){
   $('tabs').innerHTML=Object.keys(MAPS).map(k=>`<button data-m="${E(k)}" aria-pressed="${k==cur}">${E(MAPS[k].name)}</button>`).join('');
   $('marea').innerHTML=D.map((s,i)=>`<option value="${i}">${E(area(s))} (${spots(s.i).filter(x=>pinOf(x[0])).length}/${spots(s.i).length} pinned)</option>`).join('');$('marea').value=ar;
   const q=$('mq').value.trim().toLowerCase(),LS=spots(q?all.filter(x=>(name(x)+' '+sub(x)).toLowerCase().includes(q)):D[ar].i).slice(0,150);
-  $('mlist').innerHTML=LS.map(x=>`<button data-i="${x[0]}" aria-current="${x[0]==sel}"><span>${isG(x)?`<i class="star ${kind(x)}"></i>`:''}${E(name(x))}${kind(x)=='tele'?'<br><small>Teleport</small>':place(x)?`<br><small>${E(place(x))}</small>`:''}</span><small>${pinned(x[0])?'Pinned':isG(x)&&pinOf(x[0])?'Same place':pins[x[0]]?'Path only':'No pin'}</small></button>`).join('')||'<p class="dim" style="padding:12px 0">Nothing found.</p>';
-  LS.forEach(x=>{const o=pins[x[0]];if(o&&o.m==cur&&x[0]!=sel)L.marker(P(o),{icon:isG(x)?way(kind(x)=='loc'?'loc':'grace',22):gem(x[4]=='b'?'boss':'',13),title:name(x)}).on('click',()=>choose(x[0])).addTo(lay)});
+  $('mlist').innerHTML=LS.map(x=>`<button data-i="${x[0]}" aria-current="${x[0]==sel}"><span>${isG(x)?`<i class="star ${kind(x)}"></i>`:''}${E(name(x))}${kind(x)=='tele'?'<br><small>Teleport</small>':place(x)?`<br><small>${E(place(x))}</small>`:''}</span><small>${lent.has(String(x[0]))?'Same place':pinned(x[0])?'Pinned':isG(x)&&pinOf(x[0])?'Same place':pins[x[0]]?'Path only':'No pin'}</small></button>`).join('')||'<p class="dim" style="padding:12px 0">Nothing found.</p>';
+  LS.forEach(x=>{const o=pins[x[0]];const gr=graceOf(x),gp=gr&&pinOf(gr[0]);if(o&&o.m==cur&&x[0]!=sel&&!(gp&&sameSpot(o,gp)))L.marker(P(o),{icon:isG(x)||gr?way(kind(x)=='loc'?'loc':'grace',22):gem(x[4]=='b'?'boss':'',13),title:name(x)}).on('click',()=>choose(x[0])).addTo(lay)});
   if(sel!=null)(leg(sel)||[]).forEach(g=>{if(g[0].m!=cur)return;
    // While drawing towards a pin, the last stretch is only a thin guide, so the path visibly grows from the newest dot.
    const n=g.length,loose=tool=='path'&&n>1&&g[n-1].i==null&&g[n-2].i>=0;trail(loose?g.slice(0,-1):g,lay);
    if(loose)L.polyline([P(g[n-2]),P(g[n-1])],{color:'#fff',weight:2,opacity:.75,dashArray:'4 8',interactive:false}).addTo(lay);
    for(let i=1;i<g.length;i++)L.polyline([P(g[i-1]),P(g[i])],{weight:18,opacity:0}).on('click',e=>{if(tool)return;L.DomEvent.stop(e);const at=g[i].i==null?((pins[sel]||{}).pts||[]).length:g[i].i;change(sel,d=>(d.pts=d.pts||[]).splice(at,0,R(e.latlng)))}).addTo(lay);
    g.forEach(o=>{if(o.i===-1)return;const end=o.i==null;
-    const mk=L.marker(P(o),{draggable:true,icon:end?(isG(by[sel])?way(kind(by[sel])=='loc'?'loc':'grace',30,'sel'):gem('now '+(by[sel][4]=='b'?'boss':''),20)):o.t?way(o.t,32,pt==o.i?'sel':''):icon(`<i class="tick ${pt==o.i?'sel':''}" style="width:14px;height:14px"></i>`,14),zIndexOffset:end?900:500}).addTo(lay);
+    const mk=L.marker(P(o),{draggable:true,icon:end?(isG(by[sel])||graceOf(by[sel])?way(kind(by[sel])=='loc'?'loc':'grace',30,'sel'):gem('now '+(by[sel][4]=='b'?'boss':''),20)):o.t?way(o.t,32,pt==o.i?'sel':''):icon(`<i class="tick ${pt==o.i?'sel':''}" style="width:14px;height:14px"></i>`,14),zIndexOffset:end?900:500}).addTo(lay);
     mk.on('dragend',()=>{const n=R(mk.getLatLng());change(sel,d=>Object.assign(end?d:d.pts[o.i],n))});
     mk.on('click',()=>{pt=end?null:o.i;draw()})})});
   panel();mini.show(preview());if(owed)setTimeout(follow,0)}
  function panel(){
   if(sel==null||!by[sel]){$('sel').innerHTML='<p class="dim">Choose an item below, then click the map where it is.</p>';return}
   const p=pins[sel],pn=pinned(sel),x=by[sel],tele=kind(x)=='tele',twin=!pn&&isG(x)&&pinOf(sel),pts=!tele&&p&&p.pts||[],o=pt!=null&&pts[pt],T=(k,l)=>`<button data-t="${k}" aria-pressed="${tool==k}">${l}</button>`;
-  const help={'':pn||pts.length?'Drag the pin or any dot to move it. Click the line to add a dot in between.':'Choose Place pin or Draw path to start.',pin:twin?'This uses the pin of the same place elsewhere in the list. Click the map only if this one is somewhere else.':pn?'Click the map to move this pin.':kind(x)=='loc'?'Click the map where this location is, usually its entrance.':isG(x)?'Click the map where this Site of Grace is.':'Click the map where this item is.',
+  const share=lent.has(String(sel)),help={'':share?'This uses the pin of the Site of Grace above it, so it doesn’t need its own.':pn||pts.length?'Drag the pin or any dot to move it. Click the line to add a dot in between.':'Choose Place pin or Draw path to start.',pin:share?'This uses the grace’s pin. Click the map only if it’s somewhere else.':twin?'This uses the pin of the same place elsewhere in the list. Click the map only if this one is somewhere else.':pn?'Click the map to move this pin.':kind(x)=='loc'?'Click the map where this location is, usually its entrance.':isG(x)?'Click the map where this Site of Grace is.':'Click the map where this item is.',
    path:pn?'Each click adds a dot after the newest one. The thin white line shows where the path will join the pin. Press Draw path again when you’re done.':'Click along the walk. Each click adds a dot after the newest one. When you reach the item, press End path here.',
    warp:'Click the Site of Grace you warp to. The line starts again from there.'}[tool]??'Click where the way between maps is, then switch maps and carry on from the other end.';
   $('sel').innerHTML=`<h2 style="font-size:23px">${E(name(x))}</h2>${sub(x)?`<p class="dim">${E(sub(x))}</p>`:''}
-  <div id="tools" class="row" style="margin:10px 0;gap:6px">${T('pin',pn?'Move pin':'Place pin')+(tele?'':T('path','Draw path')+Object.keys(WAYS).map(k=>T(k,WAYS[k])).join(''))}</div>${owed&&by[aim()]?`<p role="status"><b>The checklist is now on ${E(name(by[aim()]))}. The map goes there when you finish this.</b></p>`:''}<p>${help}${tele&&(pn||twin)?' The path starts again from here.':''}</p>
+  <div id="tools" class="row" style="margin:10px 0;gap:6px">${T('pin',pn&&!share?'Move pin':'Place pin')+(tele?'':T('path','Draw path')+Object.keys(WAYS).map(k=>T(k,WAYS[k])).join(''))}</div>${owed&&by[aim()]?`<p role="status"><b>The checklist is now on ${E(name(by[aim()]))}. The map goes there when you finish this.</b></p>`:''}<p>${help}${tele&&(pn||twin)?' The path starts again from here.':''}</p>
   ${o?`<div class="ed" style="margin-top:10px;border:1px solid var(--line)"><label>${o.t?WAYS[o.t]+' label, shown in the video':'Path dot '+(pt+1)}${o.t?`<input type="text" id="lab" maxlength="60" value="${E(o.l||'')}" placeholder="Name of the place">`:''}</label><div class="row"><button data-a="del">Delete this dot</button></div></div>`:''}
-  <div class="row" style="margin-top:10px;gap:6px">${!pn&&pts.length&&!pts[pts.length-1].t?'<button data-a="end" class="go">End path here</button>':''}${pn||twin?'<button data-a="on" class="go">Draw path to next item</button>':''}${!p&&before(sel)?'<button data-a="same">Same spot as last pin</button>':''}<button data-a="next">Next item</button>${pn?`<button data-a="zoom">${p.z==null?'Use this zoom in video':'Back to automatic zoom'}</button>`:''}${pts.length?'<button data-a="clear">Clear path</button>':''}${pn?'<button data-a="unpin">Remove pin</button>':''}<button data-a="undo" ${undo.length?'':'disabled'}>Undo</button></div>`}
+  <div class="row" style="margin-top:10px;gap:6px">${!pn&&pts.length&&!pts[pts.length-1].t?'<button data-a="end" class="go">End path here</button>':''}${pn||twin?'<button data-a="on" class="go">Draw path to next item</button>':''}${!p&&before(sel)?'<button data-a="same">Same spot as last pin</button>':''}<button data-a="next">Next item</button>${pn?`<button data-a="zoom">${p.z==null?'Use this zoom in video':'Back to automatic zoom'}</button>`:''}${pts.length?'<button data-a="clear">Clear path</button>':''}${pn&&!share?'<button data-a="unpin">Remove pin</button>':''}<button data-a="undo" ${undo.length?'':'disabled'}>Undo</button></div>`}
  const back=()=>{const u=undo.pop();if(!u)return;pt=null;const d=JSON.parse(u[1]);if(u[0]!=sel){sel=u[0];ar=where[sel]}change(u[0],o=>{for(const k in o)delete o[k];Object.assign(o,d)},false);const g=(leg(sel)||[]).pop();if(g)big.use(g[0].m);tool=pinned(sel)?(pins[sel].pts&&tool=='path'?'path':''):pins[sel]?'path':'pin';draw()};
  const end=()=>{pt=null;tool='';change(sel,d=>{const q=d.pts.pop();Object.assign(d,{m:q.m,x:q.x,y:q.y})})};
  const drop=()=>{const i=pt;pt=null;change(sel,d=>d.pts.splice(i,1))};

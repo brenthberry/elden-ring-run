@@ -90,7 +90,7 @@ body.obs{background:transparent!important;overflow:hidden;--u:1vw}
 .ov.got .with span{animation:popin .45s both;animation-delay:calc(.25s + var(--i)*.18s)}
 @keyframes popin{from{opacity:0;transform:translateY(-.5em)}}
 @media(prefers-reduced-motion:reduce){.ov.got .with span{animation:none}}
-.glab{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;color:#ffe9a8;text-shadow:0 0 3px #06182c,0 0 3px #06182c,0 0 5px #06182c;line-height:1.1}
+.glab{pointer-events:none;position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;color:#ffe9a8;text-shadow:0 0 3px #06182c,0 0 3px #06182c,0 0 5px #06182c;line-height:1.1}
 .dimg{opacity:.8}
 .it.loc b::before,.star.loc{background:#d9c7a3;clip-path:polygon(0 100%,0 40%,20% 10%,50% 0,80% 10%,100% 40%,100% 100%,68% 100%,68% 55%,50% 42%,32% 55%,32% 100%)}
 .it.mer b::after{content:"Merchant";font-size:14px;margin-left:9px;padding:0 7px;border:1px solid;border-radius:3px;font-weight:400;color:#ffe48a}
@@ -597,6 +597,9 @@ ART.grace=ART.warp;
 ART.loc='<path d="M3 22V11C3 5 7 2 12 2s9 3 9 9v11Z" fill="#d9c7a3" stroke="#1d1206" stroke-width="1.8"/><path d="M8 22v-9c0-3 1.7-5 4-5s4 2 4 5v9Z" fill="#1d1206"/>';
 ART.ruins='<path d="M1.5 22v-3h21v3Z M3 19V5H2V2h7v3H8v14Z M11 19v-6l1.6 1.4 1.4-2.4 1.5 2V19Z M17 19V8.5l1.6 1.8 1.6-3 1.3 2V19Z" fill="#d9c7a3" stroke="#1d1206" stroke-width="1.6" stroke-linejoin="round"/>';
 ART.fort='<path d="M2 22V4h3.5v2.5H8V4h3.5v5l2.5 2.5-1 2.5 3.5 1.5.5 3 5 1.5v2Z" fill="#d9c7a3" stroke="#1d1206" stroke-width="1.6" stroke-linejoin="round"/><path d="M5.2 22v-5c0-3.4 4.6-3.4 4.6 0v5Z" fill="#1d1206"/>';
+ART.npc='<circle cx="8.500" cy="10" r="4" fill="#d9c7a3" stroke="#1d1206" stroke-width="1.6" stroke-linejoin="round"/><path d="M1.500 22c0-5 3-7 7-7s7 2 7 7Z" fill="#d9c7a3" stroke="#1d1206" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 1.500h8.500v7H18L15 11V8.500h-1Z" fill="#d9c7a3" stroke="#1d1206" stroke-width="1.6" stroke-linejoin="round"/>';
+// People to talk to: quest NPCs, merchants, spirits and Finger Reader Crones. Not bosses, and not Melina at a grace, who gets the star.
+const isNpc=x=>!!x&&!isG(x)&&!isSub(x)&&x[4]!='b'&&!graceOf(x)&&(!!visit(x)&&(!QKEEP.has(+x[0])||x[0]==2059)||isM(x)&&!/communion/i.test(name(x))||/^Melina\b|(\bspirit|\bcrone)(\s+near\b.*)?$/i.test(name(x).replace(/\s*\([^)]*\)$/,'')));
 // A location's icon goes by its name: ruins, forts, and the doorway for caves, dungeons, mines and everything else.
 const artOf=x=>kind(x)!='loc'?'grace':/\bruins?\b/i.test(name(x))?'ruins':/\bfort\b/i.test(name(x))?'fort':'loc';
 const named=(q,s,lab,c='')=>icon(`<i class="way ${c}" style="width:${s}px;height:${s}px"><svg viewBox="0 0 24 24">${ART[q.a]}</svg></i>${lab?`<b class="glab ${q.a=='grace'?'grace':'loc'} ${c}" style="font-size:${labSize(s)}px">${E(q.l||'')}</b>`:''}`,s),labSize=s=>Math.max(11,s*.52);
@@ -633,7 +636,7 @@ function miniMap(el){
    F.forEach((q,i)=>{const o=px(q),w=q.l.length*fs*.29+2,box=[o.x-w,o.y+sz/2,o.x+w,o.y+sz/2+fs*1.15],lab=!taken.some((t,j)=>j!=i&&hit(t,box));if(lab)taken.push(box);const key=mid+q.key;now.add(key);
     L.marker(P(q),{icon:named(q,sz,lab,shownIcons&&!shownIcons.has(key)?'pop':''),interactive:false,zIndexOffset:400}).addTo(lay)});
    shownIcons=new Set([...(shownIcons||[]),...now]);for(const q of shownIcons)if(q.startsWith(mid)&&!now.has(q))shownIcons.delete(q);
-   if(end.i==null)L.marker(P(end),{icon:graceOf(by[id])?way('grace',34*k,'goal'):gem('now '+(by[id]&&by[id][4]=='b'?'boss':''),20*k),interactive:false,zIndexOffset:900}).addTo(lay);
+   if(end.i==null)L.marker(P(end),{icon:graceOf(by[id])?way('grace',34*k,'goal'):isNpc(by[id])?way('npc',38*k,'goal'):gem('now '+(by[id]&&by[id][4]=='b'?'boss':''),20*k),interactive:false,zIndexOffset:900}).addTo(lay);
    if(jump||moved)m.setView(c,z,{animate:false});else m.flyTo(c,z,{duration:1.6});
    const w=g[0].t=='warp'?g[0]:null,out=end.t?end:null;
    cap.textContent=w?'Warp to '+(w.l||MAPS[mid].name):out?(out.l||WAYS[out.t]):MAPS[mid].name;el.classList.add('show')};
@@ -674,6 +677,14 @@ async function mapStart(){
  const follow=()=>{if(!owed)return;const id=aim();if(id==null||id==sel||!$('follow').checked){owed=false;draw();return}if(mid())return;$('mq').value='';choose(id)};
  // With a pin already there, clicks on the map do nothing until a tool is chosen.
  const choose=(id,t)=>{owed=false;sel=id;pt=null;tool=t||(pinned(id)?'':'pin');ar=where[id];see();draw();const b=$('mlist').querySelector('[aria-current=true]');if(b){if(b.nextElementSibling?.matches('.buys'))b.nextElementSibling.scrollIntoView({block:'nearest'});b.scrollIntoView({block:'nearest'})}};
+ // Every Site of Grace and location pinned so far, whichever area it's in. A name is left off where it would cover another. While a path is being drawn, clicking one adds the dot or warp right on it.
+ const base=L.layerGroup().addTo(big);
+ function places(){base.clearLayers();const cur=big.which(),seen=new Set(),F=[],s=24,fs=labSize(s);
+  for(const x of all){if(!isG(x)||x[0]==sel)continue;const o=pinned(x[0]);if(!o||o.m!=cur)continue;const a=artOf(x),k=(a=='grace')+'|'+o.x+','+o.y;if(!seen.has(k)){seen.add(k);F.push({x:o.x,y:o.y,m:o.m,a,l:graceName(x),id:x[0]})}}
+  const px=q=>big.latLngToLayerPoint(P(q)),hit=(u,v)=>u[0]<v[2]&&v[0]<u[2]&&u[1]<v[3]&&v[1]<u[3],taken=F.map(q=>{const o=px(q);return[o.x-9,o.y-9,o.x+9,o.y+9]});
+  F.forEach((q,i)=>{const o=px(q),w=q.l.length*fs*.29+2,box=[o.x-w,o.y+s/2,o.x+w,o.y+s/2+fs*1.15],lab=!taken.some((t,j)=>j!=i&&hit(t,box));if(lab)taken.push(box);
+   L.marker(P(q),{icon:named(q,s,lab),title:q.l,zIndexOffset:-100}).on('click',()=>{if(sel!=null&&tool&&tool!='pin'&&kind(by[sel])!='tele'){const latlng=L.latLng(P(q));putAt({latlng,containerPoint:big.latLngToContainerPoint(latlng)},q.a=='grace'?q.l:'')}else choose(q.id)}).addTo(base)})}
+ big.on('zoomend',places);
  function draw(){
   const fb=document.activeElement&&document.activeElement.dataset.b;lay.clearLayers();const cur=big.which(),p=pins[sel];
   $('maped').classList.toggle('pick',sel!=null&&!!tool);
@@ -682,14 +693,15 @@ async function mapStart(){
   const q=$('mq').value.trim().toLowerCase(),has=x=>(name(x)+' '+sub(x)).toLowerCase().includes(q),LS=spots(q?all.filter(x=>has(x)||isM(x)&&kidsFor(x[0]).some(i=>has(by[i]))):D[ar].i).slice(0,150);
   $('mlist').innerHTML=LS.map(x=>`<button data-i="${x[0]}" aria-current="${x[0]==sel}"><span>${kind(x)=='loc'?`<i class="lico"><svg viewBox="0 0 24 24">${ART[artOf(x)]}</svg></i>`:isG(x)?`<i class="star ${kind(x)}"></i>`:isM(x)&&S.done[x[0]]?'<span aria-label="Done">✓ </span>':''}${E(name(x))}${kind(x)=='tele'?'<br><small>Teleport</small>':place(x)?`<br><small>${E(place(x))}</small>`:''}</span><small>${lent.has(String(x[0]))?'Same place':pinned(x[0])?'Pinned':isG(x)&&pinOf(x[0])?'Same place':pins[x[0]]?'Path only':'No pin'}</small></button>${isM(x)&&kidsFor(x[0]).length?`<div class="buys" role="group" aria-label="Buy from ${E(name(x))}">${kidsFor(x[0]).map(i=>`<label><input type="checkbox" id="buy${i}" data-b="${i}" ${S.done[i]?'checked':''}><span>${E(name(by[i]))}</span></label>`).join('')}</div>`:''}`).join('')||'<p class="dim" style="padding:12px 0">Nothing found.</p>';
   if(fb&&$('buy'+fb))$('buy'+fb).focus({preventScroll:true});
-  LS.forEach(x=>{const o=pins[x[0]];const gr=graceOf(x),gp=gr&&pinOf(gr[0]);if(o&&o.m==cur&&x[0]!=sel&&!(gp&&sameSpot(o,gp)))L.marker(P(o),{icon:isG(x)||gr?way(artOf(x),22):gem(x[4]=='b'?'boss':'',13),title:name(x)}).on('click',()=>choose(x[0])).addTo(lay)});
+  places();
+  LS.forEach(x=>{if(isG(x))return;const o=pins[x[0]];const gr=graceOf(x),gp=gr&&pinOf(gr[0]);if(o&&o.m==cur&&x[0]!=sel&&!(gp&&sameSpot(o,gp)))L.marker(P(o),{icon:gr?way('grace',22):isNpc(x)?way('npc',25):gem(x[4]=='b'?'boss':'',13),title:name(x)}).on('click',()=>choose(x[0])).addTo(lay)});
   if(sel!=null)(leg(sel)||[]).forEach(g=>{if(g[0].m!=cur)return;
    // While drawing towards a pin, the last stretch is only a thin guide, so the path visibly grows from the newest dot.
    const n=g.length,loose=tool=='path'&&n>1&&g[n-1].i==null&&g[n-2].i>=0;trail(loose?g.slice(0,-1):g,lay);
    if(loose)L.polyline([P(g[n-2]),P(g[n-1])],{color:'#fff',weight:2,opacity:.75,dashArray:'4 8',interactive:false}).addTo(lay);
    for(let i=1;i<g.length;i++)L.polyline([P(g[i-1]),P(g[i])],{weight:18,opacity:0}).on('click',e=>{if(tool)return;L.DomEvent.stop(e);const at=g[i].i==null?((pins[sel]||{}).pts||[]).length:g[i].i;change(sel,d=>(d.pts=d.pts||[]).splice(at,0,R(e.latlng)))}).addTo(lay);
    g.forEach(o=>{if(o.i===-1)return;const end=o.i==null;
-    const mk=L.marker(P(o),{draggable:true,icon:end?(isG(by[sel])||graceOf(by[sel])?way(artOf(by[sel]),30,'sel'):gem('now '+(by[sel][4]=='b'?'boss':''),20)):o.t?way(o.t,32,pt==o.i?'sel':''):icon(`<i class="tick ${pt==o.i?'sel':''}" style="width:14px;height:14px"></i>`,14),zIndexOffset:end?900:500}).addTo(lay);
+    const mk=L.marker(P(o),{draggable:true,icon:end?(isG(by[sel])||graceOf(by[sel])?way(artOf(by[sel]),30,'sel'):isNpc(by[sel])?way('npc',36,'goal'):gem('now '+(by[sel][4]=='b'?'boss':''),20)):o.t?way(o.t,32,pt==o.i?'sel':''):icon(`<i class="tick ${pt==o.i?'sel':''}" style="width:14px;height:14px"></i>`,14),zIndexOffset:end?900:500}).addTo(lay);
     mk.on('dragend',()=>{const n=R(mk.getLatLng());change(sel,d=>Object.assign(end?d:d.pts[o.i],n))});
     mk.on('click',()=>{pt=end?null:o.i;draw()})})});
   panel();mini.show(preview());if(owed)setTimeout(follow,0)}
@@ -706,11 +718,12 @@ async function mapStart(){
  const back=()=>{const u=undo.pop();if(!u)return;pt=null;const d=JSON.parse(u[1]);if(u[0]!=sel){sel=u[0];ar=where[sel]}change(u[0],o=>{for(const k in o)delete o[k];Object.assign(o,d)},false);const g=(leg(sel)||[]).pop();if(g)big.use(g[0].m);tool=pinned(sel)?(pins[sel].pts&&tool=='path'?'path':''):pins[sel]?'path':'pin';draw()};
  const end=()=>{pt=null;tool='';change(sel,d=>{const q=d.pts.pop();Object.assign(d,{m:q.m,x:q.x,y:q.y})})};
  const drop=()=>{const i=pt;pt=null;change(sel,d=>d.pts.splice(i,1))};
- big.on('click',e=>{if(sel==null)return;const n=R(e.latlng);
+ big.on('click',e=>putAt(e));
+ function putAt(e,label){if(sel==null)return;const n=R(e.latlng);
   if(!tool){if(pt!=null){pt=null;draw()}return}
   if(kind(by[sel])=='tele'&&tool!='pin')return;
   if(tool=='pin'){tool='';change(sel,d=>Object.assign(d,n));return}
-  const t=tool,l=((pins[sel]||{}).pts||[]).slice(-1)[0];if(t=='path'&&l&&l.m==n.m&&big.latLngToContainerPoint(P(l)).distanceTo(e.containerPoint)<4)return;pt=t=='path'?null:(pins[sel]?.pts||[]).length;if(t!='path')tool='path';change(sel,d=>(d.pts=d.pts||[]).push(t=='path'?n:{...n,t}));if(t!='path')$('lab')?.focus()});
+  const t=tool,l=((pins[sel]||{}).pts||[]).slice(-1)[0];if(t=='path'&&l&&l.m==n.m&&big.latLngToContainerPoint(P(l)).distanceTo(e.containerPoint)<4)return;pt=t=='path'?null:(pins[sel]?.pts||[]).length;if(t!='path')tool='path';change(sel,d=>(d.pts=d.pts||[]).push(t=='path'?n:{...n,t,...(t=='warp'&&label&&{l:label})}));if(t!='path')$('lab')?.focus()}
  $('tabs').onclick=e=>{const m=e.target.dataset.m;if(m){fit(m);draw()}};
  $('mlist').onclick=e=>{const b=e.target.closest('[data-i]');if(b)choose(all.find(x=>x[0]==b.dataset.i)[0])};
  $('marea').onchange=e=>{ar=+e.target.value;$('mq').value='';draw()};$('mq').oninput=draw;$('prevon').onchange=()=>{$('prev').classList.toggle('off',!$('prevon').checked);draw()};

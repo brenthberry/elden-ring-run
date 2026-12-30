@@ -71,7 +71,7 @@ body.obs{background:transparent!important;overflow:hidden;--u:1vw}
 #maped{display:grid;grid-template-columns:400px minmax(0,1fr);height:100vh}
 #side{overflow-y:auto;padding:16px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:14px}
 #side h1{font-size:26px}#side select,#side input[type=search]{width:100%}
-#mlist{border-top:1px solid var(--line)}#mlist button{display:flex;justify-content:space-between;gap:10px;width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:start;padding:8px;line-height:1.2;align-items:center}
+#mlist{border-top:1px solid var(--line)}.lico{display:inline-block;width:1em;height:1em;margin-right:7px;vertical-align:-.12em}.lico svg{display:block;width:100%;height:100%;overflow:visible}#mlist .buys{margin-left:14px;border-left:2px solid var(--line);border-bottom:1px solid var(--line);padding:4px 0}#mlist .buys label{display:flex;gap:10px;align-items:center;padding:6px 10px;line-height:1.2}#mlist .buys input{flex:none;width:20px;height:20px;margin:0}#mlist button{display:flex;justify-content:space-between;gap:10px;width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:start;padding:8px;line-height:1.2;align-items:center}
 #mlist button[aria-current=true]{background:var(--acc);color:var(--on)}#mlist small{flex:none;font-size:14px}
 #tools button{padding:6px 12px}#tools button[aria-pressed=true],#tabs button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--on)}
 #mwrap{position:relative}#big{position:absolute;inset:0}#tabs{position:absolute;z-index:1000;top:12px;left:60px;background:var(--bg);padding:6px;border-radius:3px}
@@ -570,7 +570,7 @@ const lend=()=>{for(const id of lent)if(!by[id]||!graceOf(by[id])){lent.delete(i
 const ownPin=id=>lent.has(id)?{}:pins[id]||{}; // what to save for an item: never a borrowed pin
 function adopt(){lend();for(const p in kidsOf)if(isM(by[p])&&!ver[p]&&!waiting.has(String(p))){const k=kidsOf[p].find(i=>pinned(i));if(k!=null)pins[p]=JSON.parse(JSON.stringify(pins[k]));else delete pins[p]}}
 // Sites of Grace and locations reached so far in this run, one per spot.
-const found=mid=>{const seen=new Set(),o=[];for(const x of all)if(isG(x)&&S.done[x[0]]){const p=pinOf(x[0]);if(!p||p.m!=mid)continue;const loc=kind(x)=='loc',key=loc+'|'+p.x+','+p.y;if(!seen.has(key)){seen.add(key);o.push({x:p.x,y:p.y,m:p.m,l:graceName(x),a:loc?'loc':'grace',key})}}return o};
+const found=mid=>{const seen=new Set(),o=[];for(const x of all)if(isG(x)&&S.done[x[0]]){const p=pinOf(x[0]);if(!p||p.m!=mid)continue;const loc=kind(x)=='loc',key=loc+'|'+p.x+','+p.y;if(!seen.has(key)){seen.add(key);o.push({x:p.x,y:p.y,m:p.m,l:graceName(x),a:artOf(x),key})}}return o};
 const prior=id=>{for(let i=all.findIndex(x=>x[0]==id)-1;i>=0;i--)if(!isSub(all[i])){const p=pinOf(all[i][0]);if(p)return p}return null};
 const pieces=L=>{const segs=[];for(const q of L){const g=segs[segs.length-1];if(!g||q.t=='warp'||g[0].m!=q.m)segs.push([q]);else g.push(q)}const out=segs.filter(g=>MAPS[g[0].m]);return out.length?out:null};
 const points=id=>kind(by[id])=='tele'?[]:((pins[id]||{}).pts||[]);
@@ -595,7 +595,11 @@ const ART={warp:'<path d="M12 1c2 6 4 8 10 11-6 3-8 5-10 11C10 17 8 15 2 12 8 9 
  coffin:'<circle cx="12" cy="12" r="10.5" fill="#0f2c4d" stroke="#7be0ff" stroke-width="2"/><path d="m9.5 5h5l2 4-2 10h-5l-2-10Z" fill="#cfe6f8" stroke="#06182c"/>'};
 ART.grace=ART.warp;
 ART.loc='<path d="M3 22V11C3 5 7 2 12 2s9 3 9 9v11Z" fill="#d9c7a3" stroke="#1d1206" stroke-width="1.8"/><path d="M8 22v-9c0-3 1.7-5 4-5s4 2 4 5v9Z" fill="#1d1206"/>';
-const named=(q,s,lab,c='')=>icon(`<i class="way ${c}" style="width:${s}px;height:${s}px"><svg viewBox="0 0 24 24">${ART[q.a]}</svg></i>${lab?`<b class="glab ${q.a} ${c}" style="font-size:${labSize(s)}px">${E(q.l||'')}</b>`:''}`,s),labSize=s=>Math.max(11,s*.52);
+ART.ruins='<path d="M1.5 22v-3h21v3Z M3 19V5H2V2h7v3H8v14Z M11 19v-6l1.6 1.4 1.4-2.4 1.5 2V19Z M17 19V8.5l1.6 1.8 1.6-3 1.3 2V19Z" fill="#d9c7a3" stroke="#1d1206" stroke-width="1.6" stroke-linejoin="round"/>';
+ART.fort='<path d="M2 22V4h3.5v2.5H8V4h3.5v5l2.5 2.5-1 2.5 3.5 1.5.5 3 5 1.5v2Z" fill="#d9c7a3" stroke="#1d1206" stroke-width="1.6" stroke-linejoin="round"/><path d="M5.2 22v-5c0-3.4 4.6-3.4 4.6 0v5Z" fill="#1d1206"/>';
+// A location's icon goes by its name: ruins, forts, and the doorway for caves, dungeons, mines and everything else.
+const artOf=x=>kind(x)!='loc'?'grace':/\bruins?\b/i.test(name(x))?'ruins':/\bfort\b/i.test(name(x))?'fort':'loc';
+const named=(q,s,lab,c='')=>icon(`<i class="way ${c}" style="width:${s}px;height:${s}px"><svg viewBox="0 0 24 24">${ART[q.a]}</svg></i>${lab?`<b class="glab ${q.a=='grace'?'grace':'loc'} ${c}" style="font-size:${labSize(s)}px">${E(q.l||'')}</b>`:''}`,s),labSize=s=>Math.max(11,s*.52);
 const WAYS={warp:'Warp',down:'Way down',up:'Way up',portal:'Portal',coffin:'Coffin'};
 const icon=(html,s)=>L.divIcon({className:'',iconSize:[s,s],html});
 const gem=(c,s)=>icon(`<i class="gem ${c}" style="width:${s}px;height:${s}px"></i>`,s);
@@ -653,7 +657,7 @@ async function mapStart(){
  const fit=id=>{big.use(id);big.setView([-MAPS[id].h/2,MAPS[id].w/2],-3,{animate:false})};
  const keep=()=>{try{const u={};waiting.forEach(id=>u[id]=ownPin(id));waiting.size?localStorage.setItem('er-map-unsaved',JSON.stringify(u)):localStorage.removeItem('er-map-unsaved')}catch(e){}};
  const push=async()=>{if(busy||!waiting.size)return;busy=true;const rows=[...waiting].slice(0,200).map(id=>({id:'map-'+id,data:ownPin(id)}));
-  try{must(await db.from('er_items').upsert(rows).select('id,updated_at')).forEach(r=>ver[r.id.slice(4)]=Date.parse(r.updated_at));rows.forEach(r=>{const id=r.id.slice(4);if(JSON.stringify(ownPin(id))==JSON.stringify(r.data))waiting.delete(id)});adopt();keep();say(waiting.size?'Saving':'All changes saved');busy=false;if(waiting.size)push()}
+  try{must(await db.from('er_items').upsert(rows).select('id,updated_at')).forEach(r=>ver[r.id.slice(4)]=Date.parse(r.updated_at));rows.forEach(r=>{const id=r.id.slice(4);if(JSON.stringify(ownPin(id))==JSON.stringify(r.data))waiting.delete(id)});adopt();keep();say(waiting.size||buys.length?'Saving':'All changes saved');busy=false;if(waiting.size)push()}
   catch(e){console.error(e);busy=false;say('Not saved yet. Trying again. Your pins are safe on this device.',1);clearTimeout(timer);timer=setTimeout(push,4000)}};
  const change=(id,f,note=true)=>{id=String(id);if(note){undo.push([id,JSON.stringify(ownPin(id))]);if(undo.length>100)undo.shift()}
   const d=JSON.parse(JSON.stringify(pins[id]||{}));f(d);if(d.pts&&!d.pts.length)delete d.pts;lent.delete(id);if(real(d))pins[id]=d;else delete pins[id];waiting.add(id);adopt();keep();say('Saving');clearTimeout(timer);timer=setTimeout(push,400);draw()};
@@ -669,22 +673,23 @@ async function mapStart(){
  const mid=()=>down||!!(tool&&pins[sel]&&(tool!='pin'||pinned(sel)))||document.hasFocus()&&document.activeElement.matches('#lab,#mq');
  const follow=()=>{if(!owed)return;const id=aim();if(id==null||id==sel||!$('follow').checked){owed=false;draw();return}if(mid())return;$('mq').value='';choose(id)};
  // With a pin already there, clicks on the map do nothing until a tool is chosen.
- const choose=(id,t)=>{owed=false;sel=id;pt=null;tool=t||(pinned(id)?'':'pin');ar=where[id];see();draw();$('mlist').querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest'})};
+ const choose=(id,t)=>{owed=false;sel=id;pt=null;tool=t||(pinned(id)?'':'pin');ar=where[id];see();draw();const b=$('mlist').querySelector('[aria-current=true]');if(b){if(b.nextElementSibling?.matches('.buys'))b.nextElementSibling.scrollIntoView({block:'nearest'});b.scrollIntoView({block:'nearest'})}};
  function draw(){
-  lay.clearLayers();const cur=big.which(),p=pins[sel];
+  const fb=document.activeElement&&document.activeElement.dataset.b;lay.clearLayers();const cur=big.which(),p=pins[sel];
   $('maped').classList.toggle('pick',sel!=null&&!!tool);
   $('tabs').innerHTML=Object.keys(MAPS).map(k=>`<button data-m="${E(k)}" aria-pressed="${k==cur}">${E(MAPS[k].name)}</button>`).join('');
   $('marea').innerHTML=D.map((s,i)=>`<option value="${i}">${E(area(s))} (${spots(s.i).filter(x=>pinOf(x[0])).length}/${spots(s.i).length} pinned)</option>`).join('');$('marea').value=ar;
-  const q=$('mq').value.trim().toLowerCase(),LS=spots(q?all.filter(x=>(name(x)+' '+sub(x)).toLowerCase().includes(q)):D[ar].i).slice(0,150);
-  $('mlist').innerHTML=LS.map(x=>`<button data-i="${x[0]}" aria-current="${x[0]==sel}"><span>${isG(x)?`<i class="star ${kind(x)}"></i>`:''}${E(name(x))}${kind(x)=='tele'?'<br><small>Teleport</small>':place(x)?`<br><small>${E(place(x))}</small>`:''}</span><small>${lent.has(String(x[0]))?'Same place':pinned(x[0])?'Pinned':isG(x)&&pinOf(x[0])?'Same place':pins[x[0]]?'Path only':'No pin'}</small></button>`).join('')||'<p class="dim" style="padding:12px 0">Nothing found.</p>';
-  LS.forEach(x=>{const o=pins[x[0]];const gr=graceOf(x),gp=gr&&pinOf(gr[0]);if(o&&o.m==cur&&x[0]!=sel&&!(gp&&sameSpot(o,gp)))L.marker(P(o),{icon:isG(x)||gr?way(kind(x)=='loc'?'loc':'grace',22):gem(x[4]=='b'?'boss':'',13),title:name(x)}).on('click',()=>choose(x[0])).addTo(lay)});
+  const q=$('mq').value.trim().toLowerCase(),has=x=>(name(x)+' '+sub(x)).toLowerCase().includes(q),LS=spots(q?all.filter(x=>has(x)||isM(x)&&kidsFor(x[0]).some(i=>has(by[i]))):D[ar].i).slice(0,150);
+  $('mlist').innerHTML=LS.map(x=>`<button data-i="${x[0]}" aria-current="${x[0]==sel}"><span>${kind(x)=='loc'?`<i class="lico"><svg viewBox="0 0 24 24">${ART[artOf(x)]}</svg></i>`:isG(x)?`<i class="star ${kind(x)}"></i>`:isM(x)&&S.done[x[0]]?'<span aria-label="Done">✓ </span>':''}${E(name(x))}${kind(x)=='tele'?'<br><small>Teleport</small>':place(x)?`<br><small>${E(place(x))}</small>`:''}</span><small>${lent.has(String(x[0]))?'Same place':pinned(x[0])?'Pinned':isG(x)&&pinOf(x[0])?'Same place':pins[x[0]]?'Path only':'No pin'}</small></button>${isM(x)&&kidsFor(x[0]).length?`<div class="buys" role="group" aria-label="Buy from ${E(name(x))}">${kidsFor(x[0]).map(i=>`<label><input type="checkbox" id="buy${i}" data-b="${i}" ${S.done[i]?'checked':''}><span>${E(name(by[i]))}</span></label>`).join('')}</div>`:''}`).join('')||'<p class="dim" style="padding:12px 0">Nothing found.</p>';
+  if(fb&&$('buy'+fb))$('buy'+fb).focus({preventScroll:true});
+  LS.forEach(x=>{const o=pins[x[0]];const gr=graceOf(x),gp=gr&&pinOf(gr[0]);if(o&&o.m==cur&&x[0]!=sel&&!(gp&&sameSpot(o,gp)))L.marker(P(o),{icon:isG(x)||gr?way(artOf(x),22):gem(x[4]=='b'?'boss':'',13),title:name(x)}).on('click',()=>choose(x[0])).addTo(lay)});
   if(sel!=null)(leg(sel)||[]).forEach(g=>{if(g[0].m!=cur)return;
    // While drawing towards a pin, the last stretch is only a thin guide, so the path visibly grows from the newest dot.
    const n=g.length,loose=tool=='path'&&n>1&&g[n-1].i==null&&g[n-2].i>=0;trail(loose?g.slice(0,-1):g,lay);
    if(loose)L.polyline([P(g[n-2]),P(g[n-1])],{color:'#fff',weight:2,opacity:.75,dashArray:'4 8',interactive:false}).addTo(lay);
    for(let i=1;i<g.length;i++)L.polyline([P(g[i-1]),P(g[i])],{weight:18,opacity:0}).on('click',e=>{if(tool)return;L.DomEvent.stop(e);const at=g[i].i==null?((pins[sel]||{}).pts||[]).length:g[i].i;change(sel,d=>(d.pts=d.pts||[]).splice(at,0,R(e.latlng)))}).addTo(lay);
    g.forEach(o=>{if(o.i===-1)return;const end=o.i==null;
-    const mk=L.marker(P(o),{draggable:true,icon:end?(isG(by[sel])||graceOf(by[sel])?way(kind(by[sel])=='loc'?'loc':'grace',30,'sel'):gem('now '+(by[sel][4]=='b'?'boss':''),20)):o.t?way(o.t,32,pt==o.i?'sel':''):icon(`<i class="tick ${pt==o.i?'sel':''}" style="width:14px;height:14px"></i>`,14),zIndexOffset:end?900:500}).addTo(lay);
+    const mk=L.marker(P(o),{draggable:true,icon:end?(isG(by[sel])||graceOf(by[sel])?way(artOf(by[sel]),30,'sel'):gem('now '+(by[sel][4]=='b'?'boss':''),20)):o.t?way(o.t,32,pt==o.i?'sel':''):icon(`<i class="tick ${pt==o.i?'sel':''}" style="width:14px;height:14px"></i>`,14),zIndexOffset:end?900:500}).addTo(lay);
     mk.on('dragend',()=>{const n=R(mk.getLatLng());change(sel,d=>Object.assign(end?d:d.pts[o.i],n))});
     mk.on('click',()=>{pt=end?null:o.i;draw()})})});
   panel();mini.show(preview());if(owed)setTimeout(follow,0)}
@@ -722,15 +727,23 @@ async function mapStart(){
  addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&e.target.type!='checkbox'){if(e.key=='Enter')e.target.blur();return}
   if(e.key=='Enter'&&!/BUTTON|A/.test(e.target.tagName)&&$('sel').querySelector('[data-a=end]')){e.preventDefault();end()}
   if((e.key=='Delete'||e.key=='Backspace')&&pt!=null){e.preventDefault();drop()}if(e.key=='z'&&(e.ctrlKey||e.metaKey)){e.preventDefault();back()}});
- addEventListener('beforeunload',e=>{if(waiting.size)e.preventDefault()});
+ addEventListener('beforeunload',e=>{if(waiting.size||buys.length)e.preventDefault()});
  fit(Object.keys(MAPS)[0]);say('All changes saved');
  const want=new URLSearchParams(location.search).get('map'),f0=all.find(x=>x[0]==want)||next(1)[0]||all[0],f=isSub(f0)?by[parent[f0[0]]]:f0;choose(f[0]);if(waiting.size)push();
  const typing=()=>document.hasFocus()&&document.activeElement.matches('#lab');
  const items=async()=>{if(!await loadEdits())return;was=aim();if(typing())return;if(!by[sel]||isSub(by[sel])){sel=null;pt=null}else if(pt!=null&&!((pins[sel]||{}).pts||[])[pt])pt=null;ar=Math.min(ar,D.length-1);if(down)late=true;else draw()};
  // The run as it is now. Also asked for every 10 seconds, in case a live update is missed.
+ // Ticking a purchase here. Ticks wait in buys until saved, each put on top of the run as it is in the database, so ticks made elsewhere are kept.
+ let buying=false;const buys=[],tickBuy=([id,on])=>{if(!by[id])return;if(on){tickIt(by[id]);roll()}else untickIt(by[id])};
+ const buySave=async()=>{if(buying)return;buying=true;
+  while(buys.length)try{const id=run,k=buys.length,now=must(await db.from('er_runs').select('data').eq('id',id).maybeSingle());if(!now)throw Error('no run');
+   S=clean(copy(now.data));buys.forEach(tickBuy);S.at=D[S.cur].first;must(await db.from('er_runs').upsert({id,data:{...now.data,...S,by:ME},updated_at:new Date().toISOString()}));if(buys.length==k)buys.length=0}
+  catch(e){console.error(e);say('Tick not saved yet. Trying again. Keep this page open.',1);await new Promise(r=>setTimeout(r,4000))}
+  buying=false;say(waiting.size?'Saving':'All changes saved');pull()};
+ $('mlist').onchange=e=>{const id=e.target.dataset.b;if(!id)return;buys.push([id,e.target.checked]);tickBuy(buys[buys.length-1]);say('Saving');draw();buySave()};
  let seq=0;const pull=async()=>{const n=++seq;try{
   const st=must(await db.from('er_state').select('data').eq('id','current').maybeSingle());if(!st||!st.data.run)return;
-  const r=must(await db.from('er_runs').select('data').eq('id',st.data.run).maybeSingle());await items();if(n!=seq||!r)return;
+  const r=must(await db.from('er_runs').select('data').eq('id',st.data.run).maybeSingle());await items();if(n!=seq||!r||buys.length)return;
   const old=JSON.stringify([S.done,S.skip]);run=st.data.run;S=clean(copy(r.data));const to=aim(),moved=to!=was;was=to;
   if(moved&&$('follow').checked&&to!=null){owed=to!=sel;if(owed)follow()}
   if((moved||JSON.stringify([S.done,S.skip])!=old)&&!typing()){if(down)late=true;else draw()}}catch(e){console.error(e)}};

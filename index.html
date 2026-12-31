@@ -605,11 +605,12 @@ ART.grace=ART.warp;
 ART.loc='<path d="M3 22V11C3 5 7 2 12 2s9 3 9 9v11Z" fill="#d9c7a3" stroke="#1d1206" stroke-width="1.8"/><path d="M8 22v-9c0-3 1.7-5 4-5s4 2 4 5v9Z" fill="#1d1206"/>';
 ART.ruins='<path d="M1.5 22v-3h21v3Z M3 19V5H2V2h7v3H8v14Z M11 19v-6l1.6 1.4 1.4-2.4 1.5 2V19Z M17 19V8.5l1.6 1.8 1.6-3 1.3 2V19Z" fill="#d9c7a3" stroke="#1d1206" stroke-width="1.6" stroke-linejoin="round"/>';
 ART.fort='<path d="M2 22V4h3.5v2.5H8V4h3.5v5l2.5 2.5-1 2.5 3.5 1.5.5 3 5 1.5v2Z" fill="#d9c7a3" stroke="#1d1206" stroke-width="1.6" stroke-linejoin="round"/><path d="M5.2 22v-5c0-3.4 4.6-3.4 4.6 0v5Z" fill="#1d1206"/>';
+ART.gaol='<ellipse cx="12" cy="15.5" rx="10" ry="5.5" fill="#2b4f86" stroke="#1d1206" stroke-width="1.5"/><ellipse cx="12" cy="15.8" rx="5" ry="2.4" fill="none" stroke="#9be8ff" stroke-width="1.4"/><path d="M10.300 11V2.500l1.700-1.500 1.700 1.500V11Z M4.200 13V5l1.500-1.400L7.300 5v8Z M16.700 13V5l1.600-1.400L19.800 5v8Z M1 19.500V11l1.600-1.500L4.300 11v8.500Z M19.700 19.500V11l1.700-1.500L23 11v8.500Z M6.500 23v-6.500L8.200 15l1.700 1.500V23Z M14.100 23v-6.500l1.700-1.500 1.700 1.500V23Z" fill="#d9c7a3" stroke="#1d1206" stroke-width="1.5" stroke-linejoin="round"/>';
 ART.npc='<circle cx="8.500" cy="10" r="4" fill="#d9c7a3" stroke="#1d1206" stroke-width="1.6" stroke-linejoin="round"/><path d="M1.500 22c0-5 3-7 7-7s7 2 7 7Z" fill="#d9c7a3" stroke="#1d1206" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 1.500h8.500v7H18L15 11V8.500h-1Z" fill="#d9c7a3" stroke="#1d1206" stroke-width="1.6" stroke-linejoin="round"/>';
 // People to talk to: quest NPCs, merchants, spirits and Finger Reader Crones. Not bosses, and not Melina at a grace, who gets the star.
 const isNpc=x=>!!x&&!isG(x)&&!isSub(x)&&x[4]!='b'&&!graceOf(x)&&(!!visit(x)&&(!QKEEP.has(+x[0])||x[0]==2059)||isM(x)&&!/communion/i.test(name(x))||/^Melina\b|(\bspirit|\bcrone)(\s+near\b.*)?$/i.test(name(x).replace(/\s*\([^)]*\)$/,'')));
-// A location's icon goes by its name: ruins, forts, and the doorway for caves, dungeons, mines and everything else.
-const artOf=x=>kind(x)!='loc'?'grace':/\bruins?\b/i.test(name(x))?'ruins':/\bfort\b/i.test(name(x))?'fort':'loc';
+// A location's icon goes by its name: ruins, forts, evergaols, and the doorway for caves, dungeons, mines and everything else.
+const artOf=x=>kind(x)!='loc'?'grace':/\bruins?\b/i.test(name(x))?'ruins':/\bfort\b/i.test(name(x))?'fort':/\bevergaol\b/i.test(name(x))?'gaol':'loc';
 const named=(q,s,lab,c='')=>icon(`<i class="way ${c}" style="width:${s}px;height:${s}px"><svg viewBox="0 0 24 24">${ART[q.a]}</svg></i>${lab?`<b class="glab ${q.a=='grace'?'grace':'loc'} ${c}" style="font-size:${labSize(s)}px">${E(q.l||'')}</b>`:''}`,s),labSize=s=>Math.max(11,s*.52);
 const WAYS={warp:'Warp',down:'Way down',up:'Way up',portal:'Portal',coffin:'Coffin'};
 const icon=(html,s)=>L.divIcon({className:'',iconSize:[s,s],html});
@@ -704,8 +705,8 @@ async function mapStart(){
   places();
   LS.forEach(x=>{if(isG(x))return;const o=pins[x[0]];const gr=graceOf(x),gp=gr&&pinOf(gr[0]);if(o&&o.m==cur&&x[0]!=sel&&!(gp&&sameSpot(o,gp)))L.marker(P(o),{icon:gr?way('grace',22):isNpc(x)?way('npc',25):gem(x[4]=='b'?'boss':'',13),title:name(x)}).on('click',()=>choose(x[0])).addTo(lay)});
   if(sel!=null)(leg(sel)||[]).forEach(g=>{if(g[0].m!=cur)return;
-   // While drawing towards a pin, the last stretch is only a thin guide, so the path visibly grows from the newest dot.
-   const n=g.length,loose=tool=='path'&&n>1&&g[n-1].i==null&&g[n-2].i>=0;trail(loose?g.slice(0,-1):g,lay);
+   // While drawing towards a pin, the last stretch is only a thin guide, so the path visibly grows from the newest dot. After a warp it's the regular line straight away.
+   const n=g.length,loose=tool=='path'&&g[0].t!='warp'&&n>1&&g[n-1].i==null&&g[n-2].i>=0;trail(loose?g.slice(0,-1):g,lay);
    if(loose)L.polyline([P(g[n-2]),P(g[n-1])],{color:'#fff',weight:2,opacity:.75,dashArray:'4 8',interactive:false}).addTo(lay);
    for(let i=1;i<g.length;i++)L.polyline([P(g[i-1]),P(g[i])],{weight:18,opacity:0}).on('click',e=>{if(tool)return;L.DomEvent.stop(e);const at=g[i].i==null?((pins[sel]||{}).pts||[]).length:g[i].i;change(sel,d=>(d.pts=d.pts||[]).splice(at,0,R(e.latlng)))}).addTo(lay);
    g.forEach(o=>{if(o.i===-1)return;const end=o.i==null;
@@ -717,7 +718,7 @@ async function mapStart(){
   if(sel==null||!by[sel]){$('sel').innerHTML='<p class="dim">Choose an item below, then click the map where it is.</p>';return}
   const p=pins[sel],pn=pinned(sel),x=by[sel],tele=kind(x)=='tele',twin=!pn&&isG(x)&&pinOf(sel),pts=!tele&&p&&p.pts||[],o=pt!=null&&pts[pt],T=(k,l)=>`<button data-t="${k}" aria-pressed="${tool==k}">${l}</button>`;
   const share=lent.has(String(sel)),help={'':share?'This uses the pin of the Site of Grace above it, so it doesn’t need its own.':pn||pts.length?'Drag the pin or any dot to move it. Click the line to add a dot in between.':'Choose Place pin or Draw path to start.',pin:share?'This uses the grace’s pin. Click the map only if it’s somewhere else.':twin?'This uses the pin of the same place elsewhere in the list. Click the map only if this one is somewhere else.':pn?'Click the map to move this pin.':kind(x)=='loc'?'Click the map where this location is, usually its entrance.':isG(x)?'Click the map where this Site of Grace is.':'Click the map where this item is.',
-   path:pn?'Each click adds a dot after the newest one. The thin white line shows where the path will join the pin. Press Draw path again when you’re done.':'Click along the walk. Each click adds a dot after the newest one. When you reach the item, press End path here.',
+   path:pn?'Each click adds a dot after the newest one. A thin white line shows where the path will join the pin, unless it starts from a warp. Press Draw path again when you’re done.':'Click along the walk. Each click adds a dot after the newest one. When you reach the item, press End path here.',
    warp:'Click the Site of Grace you warp to. The line starts again from there.'}[tool]??'Click where the way between maps is, then switch maps and carry on from the other end.';
   $('sel').innerHTML=`<h2 style="font-size:23px">${E(name(x))}</h2>${sub(x)?`<p class="dim">${E(sub(x))}</p>`:''}
   <div id="tools" class="row" style="margin:10px 0;gap:6px">${T('pin',pn&&!share?'Move pin':'Place pin')+(tele?'':T('path','Draw path')+Object.keys(WAYS).map(k=>T(k,WAYS[k])).join(''))}</div>${owed&&by[aim()]?`<p role="status"><b>The checklist is now on ${E(name(by[aim()]))}. The map goes there when you finish this.</b></p>`:''}<p>${help}${tele&&(pn||twin)?' The path starts again from here.':''}</p>

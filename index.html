@@ -48,7 +48,7 @@ body.obs{background:transparent!important;overflow:hidden;--u:1vw}
 .ov ul::before{content:"";position:absolute;right:calc(.76*var(--u));top:calc(1*var(--u));bottom:calc(-2*var(--u));width:calc(.14*var(--u));background:#7be0ff99}
 .ov li{position:relative;padding:calc(.5*var(--u)) calc(3*var(--u)) calc(.5*var(--u)) 0}
 .ov li::after{content:"";position:absolute;right:calc(.3*var(--u));top:calc(.85*var(--u));width:calc(1.05*var(--u));height:calc(1.05*var(--u));background:#0f2c4d;border:calc(.16*var(--u)) solid #7be0ff;transform:rotate(45deg)}
-.ov li.done{color:#b9d6ee;font-weight:400}.ov li.done::after{background:#7be0ff}
+.ov span.wp{font-size:calc(1.2*var(--u));line-height:1.25;color:#ffe9a8}.ov li.wpd::after{top:calc((.85 + 1.5*var(--n))*var(--u))}.ov li.done{color:#b9d6ee;font-weight:400}.ov li.done::after{background:#7be0ff}
 .ov li.now{font-size:calc(2.15*var(--u))}.ov li.now::after{width:calc(1.5*var(--u));height:calc(1.5*var(--u));right:calc(.05*var(--u));background:linear-gradient(135deg,#fff 50%,#4bb9f0 50%);border-color:#fff}
 .ov span,.ov .num{display:block;font-size:calc(1.4*var(--u));font-weight:400;color:#cfe6f8}.ov .num{padding-right:calc(3*var(--u));margin-top:calc(.5*var(--u))}
 .ov.got li.done{animation:got 1.6s ease-out}.ov.got li.done::after{animation:gem 1.6s ease-out}
@@ -87,9 +87,9 @@ body.obs{background:transparent!important;overflow:hidden;--u:1vw}
 .it.kid{margin-left:34px;border-left:3px solid var(--line);padding-left:8px}.it .kind{color:var(--acc)!important}
 .it.grc b::before,.star{content:"";display:inline-block;width:.8em;height:.8em;margin-right:8px;background:#ffe48a;clip-path:polygon(50% 0,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 36%)}
 .ov .with{margin-top:calc(.25*var(--u))}.ov .with span{color:#ffe9a8}
-.ov.got .with span{animation:popin .45s both;animation-delay:calc(.25s + var(--i)*.18s)}
+.ov.got .with:not(.soon) span{animation:popin .45s both;animation-delay:calc(.25s + var(--i)*.18s)}
 @keyframes popin{from{opacity:0;transform:translateY(-.5em)}}
-@media(prefers-reduced-motion:reduce){.ov.got .with span{animation:none}}
+@media(prefers-reduced-motion:reduce){.ov.got .with:not(.soon) span{animation:none}}
 .glab{pointer-events:none;position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;color:#ffe9a8;text-shadow:0 0 3px #06182c,0 0 3px #06182c,0 0 5px #06182c;line-height:1.1}
 .dimg{opacity:.8}
 .it.loc b::before,.star.loc{background:#d9c7a3;clip-path:polygon(0 100%,0 40%,20% 10%,50% 0,80% 10%,100% 40%,100% 100%,68% 100%,68% 55%,50% 42%,32% 55%,32% 100%)}
@@ -502,6 +502,12 @@ const clean=d=>{const s={...blank(),...d},b=BASE[s.cur]||BASE[0];s.cur=aw[s.at]?
 const must=r=>{if(r.error)throw r.error;return r.data};
 
 const ending=()=>all.every(x=>isG(x)||S.done[x[0]])?'Run complete':'Missed items left';
+// Warps on the way to an item, as short lines shown just above its name. They come from the Warp points drawn on its path, and on the paths of the graces and locations passed on the way there.
+// A warp with no label takes the name of the pinned Site of Grace it lands on, if there is one.
+const warpsTo=x=>{const rows=[x],o=[];for(let i=all.indexOf(x)-1;i>=0;i--){if(isSub(all[i]))continue;if(!isG(all[i]))break;rows.unshift(all[i])}
+ const add=l=>{l=(l||'').replace(PRE,'').replace(/[\s(,\-]*\bsite of grace\b.*$/i,'').trim();const t=l?'Warp to '+l:'Warp';if(o[o.length-1]!=t)o.push(t)};
+ for(const y of rows){if(kind(y)=='tele')add(graceName(y));for(const p of(pins[y[0]]||{}).pts||[])if(p.t=='warp'){let l=p.l;if(!l){const g=all.find(z=>kind(z)=='grace'&&pinned(z[0])&&pins[z[0]].m==p.m&&Math.hypot(pins[z[0]].x-p.x,pins[z[0]].y-p.y)<20);l=g&&graceName(g)}add(l)}}
+ return o.slice(-2)};
 function overlay(flash){
  const s=D[S.cur],todo=next(60),up=[];for(const y of todo){const t=isBuy(y)?by[parent[y[0]]]:y;if(!up.includes(t))up.push(t);if(up.length==3)break}
  let g=S.done[S.last]&&by[S.last];const shopping=g&&isBuy(g)&&!S.done[parent[g[0]]]&&up[0]&&up[0][0]==parent[g[0]]; // partway through a merchant
@@ -511,7 +517,9 @@ function overlay(flash){
   return `<div class="buy">${k.slice(at,at+6).map(id=>`<span class="cut ${S.done[id]?'b':id==k[n]?'c':''} ${shopping&&id==S.last?'fresh':''}">${E(name(by[id]))}</span>`).join('')}${k.length>1?`<span class="n">${d} of ${k.length} bought</span>`:''}</div>`};
  // What came with the item just ticked pops in under it.
  const extra=x=>{const k=kidsFor(x[0]).filter(id=>S.done[id]).map(id=>by[id]);return k.length?`<div class="with">${k.slice(0,k.length>5?4:5).map((y,i)=>`<span class="cut" style="--i:${i}">${E(name(y))}</span>`).join('')}${k.length>5?`<span style="--i:4">and ${k.length-4} more</span>`:''}</div>`:''};
- const li=(x,c)=>{const tw=c=='now'&&who(x)!=name(x);return `<li class="${c}"><div class="cut">${E(who(x))}</div>${c!='done'&&(tw||place(x))?`<span class="${tw?'wrap talk':'cut'}">${E(tw?label(x):place(x))}</span>`:''}${c=='done'?extra(x):c=='now'&&isM(x)&&kidsFor(x[0]).length?buying(x):''}</li>`};
+ // What will come with an item that isn't ticked yet: drops and rewards, up to five under the one viewers are at and two under the ones after it.
+ const drops=(x,most)=>{const k=kidsFor(x[0]).filter(id=>!S.skip[id]),n=k.length>most?most-(most>2?1:0):k.length;return k.length?`<div class="with soon">${k.slice(0,n).map(id=>`<span class="cut">${E(name(by[id]))}</span>`).join('')}${k.length>n?`<span>and ${k.length-n} more</span>`:''}</div>`:''};
+ const li=(x,c)=>{const tw=c=='now'&&who(x)!=name(x),wp=c=='done'?[]:warpsTo(x);return `<li class="${c} ${wp.length?'wpd':''}" style="--n:${wp.length}">${wp.map(w=>`<span class="cut wp">${E(w)}</span>`).join('')}<div class="cut">${E(who(x))}</div>${c!='done'&&(tw||place(x))?`<span class="${tw?'wrap talk':'cut'}">${E(tw?label(x):place(x))}</span>`:''}${c=='done'?extra(x):isM(x)?c=='now'&&kidsFor(x[0]).length?buying(x):'':drops(x,c=='now'?5:2)}</li>`};
  return `<div class="ov ${flash?shopping?'bought':'got':''}"><div class="sec">${E(area(s))}</div><ul>${g?li(g,'done'):''}${up.map((x,i)=>li(x,i?'':'now')).join('')||`<li class="now">${ending()}</li>`}</ul><div class="num">${nDone(s)} of ${counted(s).length}</div></div>`}
 
 /* ---------- route map ---------- */

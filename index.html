@@ -437,7 +437,7 @@ const who=x=>{const n=name(x),q=talker(x);return q&&n.startsWith(q+' - ')?q:n},l
 const why=x=>{const w=(edits[x[0]]||{}).w;return w!=null?w:visit(x)?visit(x)[1][2]:''};
 place=x=>ed(x)?ed(x).p||'':nm(x)[1]||x[3];
 const sub=x=>{const e=ed(x);if(e)return[e.p,e.d].filter(Boolean).join('. ');const p=nm(x)[1];return[p&&!x[3].includes(p)?p:'',x[3],x[2]].filter(Boolean).join('. ')};
-// Kinds of row (k in the edit row): '' item or boss, sub (drops from the boss above it, or is bought from the merchant above it), merch (merchant), grace (Site of Grace on the way), tele (teleport to one), loc (location on the way).
+// Kinds of row (k in the edit row): '' item or boss, sub (drops from the boss above it, or is bought from the merchant above it), merch (merchant), grace (Site of Grace), tele (teleport to one, passed on the way), loc (location).
 // Boss drops and Sites of Grace in the original list start with these kinds. k:'item' turns one back into an ordinary item.
 const SUBS=new Set([61,66,70,90,101,102,107,108,131,141,143,169,174,177,194,200,206,208,209,215,219,224,225,227,235,238,242,245,284,303,325,330,358,364,365,366,377,378,384,385,389,397,400,401,402,403,404,418,419,424,426,427,431,433,460,461,466,503,518,534,544,559,567,570,592,606,637,639,644,645,647,648,657,665,710,711,721,726,735,744,761,773,793,802,803,859,860,862,863,867,869,871,873,881,882,888,893,894,901,904,905,906,907,911,918,921,926,940,942,951,952,959,966,981,989,1030,1042,1044,1050,1051,1053,1056,1057,1058,1059,1072,1074,1121,1122,1123,1131,1132,1137,1161,1162,1168,1169,1174,1175,1182,1185,1190,1196,1198,1201,1207,1209,1210,1211,1212,1226,1231,1240,1259,1267,1283,1284,1285,1286,1287,1298,1299,1335,1340,1358,1359,1360,1361,1381,1394,1405,1415,1435,1440,1442,1444,1452,1453,1460,1461,1462,1463,1464,1474,1475,1480,1500,1501,1502,1503,1504,1512,1520,1528,1529,1534,1535,1536,1537,1538,1541,1546,1547,1554,1555,1556,1557,1558,1562,1563,1571,1574,1579,1580,1581,1582,1583,1588,1592,1595,1596,1597,1599,1600,1612,1614,1630,1645,1646,1678,1707,1708,1727,1728,1729,1730,1731,1732,1755,1756,1757,1758,1759]),GRACES=new Set([32,156,1398,1399]);
 // Merchants added to the original list: [id, name, place, first thing bought there]. Each goes right above that first thing. BUYS is everything bought; it counts as bought only while a merchant is above it.
@@ -445,9 +445,9 @@ const MERCH=[[3001,"Merchant Kale","Church of Elleh",52],[3002,"Nomadic Merchant
 const MERCHS=new Set([...MERCH.map(m=>m[0]),9,450,521,529,784,1126]),BUYS=new Set([52,53,54,55,56,57,58,68,103,104,115,116,120,149,150,153,154,184,221,239,240,309,354,355,487,509,510,511,572,754,755,776,777,786,898,899,1039,1144,1265,1469,1833,1926,1927,1928,1929,2069,2083,2084,2122,2123,2124,2125,2201,2238,2239,2240,2241,2325,2326,2327,2328,10,11,451,522,523,524,525,530,785,1127]);
 const kind=x=>{const k=(edits[x[0]]||{}).k;return k?(k=='item'?'':k):SUBS.has(+x[0])?'sub':GRACES.has(+x[0])?'grace':MERCHS.has(+x[0])?'merch':BUYS.has(+x[0])?'buy':''};
 const isM=x=>kind(x)=='merch',isBuy=x=>isSub(x)&&isM(by[parent[x[0]]]),formKind=x=>kind(x)!='buy'?kind(x):isSub(x)?'sub':'';
-const isG=x=>/^(grace|tele|loc)$/.test(kind(x)),isSub=x=>parent[x[0]]!=null; // a sub with nothing above it in its area counts as an ordinary item
+const isG=x=>/^(grace|tele|loc)$/.test(kind(x)),isT=x=>kind(x)=='tele',isSub=x=>parent[x[0]]!=null; // isG: shown on the map as a grace or location. isT: a teleport, the only kind that's passed through and not a stop. a sub with nothing above it in its area counts as an ordinary item
 let parent={},kidsOf={};
-const stop=x=>!isG(x)&&!isSub(x),kidsFor=id=>kidsOf[id]||[];
+const stop=x=>!isT(x)&&!isSub(x),kidsFor=id=>kidsOf[id]||[];
 const PRE=/^\W*(unlock|discover|reach|visit|enter|find|found|rest at|teleport|warp|travel)(ed)?(\s+to)?\b[\s:\-]*/i;
 const graceName=x=>name(x).replace(PRE,'').replace(/[\s(,\-]*\bsite of grace\b.*$/i,'').trim()||name(x);
 const norm=x=>graceName(x).toLowerCase().replace(/^the /,'').replace(/[^a-z0-9]+/g,' ').trim();
@@ -483,35 +483,39 @@ async function loadEdits(){ // true when something changed. Looks back a minute 
  seen=top;const m=mapFresh;mapFresh=false;if(m)adopt();return rebuild()||m}
 let size=70;const okSize=n=>n>=40&&n<=100?+n:70;
 let db,S=blank(),run=null,runs=[],view=0,undo=[];
-const open=x=>!S.done[x[0]]&&!S.skip[x[0]],counted=s=>s.i.filter(x=>!isG(x)),nDone=s=>counted(s).filter(x=>S.done[x[0]]).length;
+const open=x=>!S.done[x[0]]&&!S.skip[x[0]],counted=s=>s.i.filter(x=>!isT(x)),nDone=s=>counted(s).filter(x=>S.done[x[0]]).length;
 // What the next button ticks, in order. A merchant is left out while it has things to buy: those come one by one and the merchant follows by itself.
-const next=n=>{const o=[];for(let i=S.cur;i<D.length&&o.length<n;i++)for(const x of D[i].i)if(open(x)&&!isG(x)&&(isBuy(x)||!(isSub(x)&&open(by[parent[x[0]]])))&&!(isM(x)&&kidsFor(x[0]).length)&&o.length<n)o.push(x);return o};
+const next=n=>{const o=[];for(let i=S.cur;i<D.length&&o.length<n;i++)for(const x of D[i].i)if(open(x)&&!isT(x)&&(isBuy(x)||!(isSub(x)&&open(by[parent[x[0]]])))&&!(isM(x)&&kidsFor(x[0]).length)&&o.length<n)o.push(x);return o};
 // A merchant is done when everything bought there is done, and missed when all that's left was skipped.
 const sync=()=>{for(const p in kidsOf)if(isM(by[p])){const k=kidsOf[p],d=k.filter(i=>S.done[i]);
  if(d.length==k.length){if(!S.done[p])S.done[p]=Math.max(...d.map(i=>+S.done[i]||1));delete S.skip[p]}else{delete S.done[p];if(k.some(i=>open(by[i])))delete S.skip[p];else S.skip[p]=1}}};
-// Ticking an item also ticks what it drops, and the Sites of Grace and locations passed on the way. All get the same time, so one press of back undoes them together.
+// Ticking an item also ticks what it drops, and any teleport just before it. Sites of Grace and locations are stops of their own. All get the same time, so one press of back undoes them together.
 const tickIt=x=>{const t=Math.max(Date.now(),1+Math.max(0,...Object.values(S.done).map(Number).filter(isFinite))),put=id=>{if(!S.done[id]){S.done[id]=t;delete S.skip[id]}};
  put(x[0]);kidsFor(x[0]).forEach(put);
- // Graces and locations belong to the first item after them, or to the next one when that item was skipped.
- const h=isBuy(x)?by[parent[x[0]]]:x;let got=false;if(stop(h))for(let i=all.indexOf(h)-1;i>=0;i--){const y=all[i];if(isG(y)){put(y[0]);got=true}else if(stop(y)&&(got||!S.skip[y[0]]||where[y[0]]!=where[h[0]]))break}
- if(!isG(x))S.last=x[0];sync()};
-const lastTicked=()=>{let b=null;for(const x of all)if(S.done[x[0]]&&!isG(x)&&(!b||S.done[x[0]]>S.done[b[0]]))b=x;return b}; // the main item of the latest press comes first in the list
+ // Teleports belong to the first item after them, or to the next one when that item was skipped.
+ const h=isBuy(x)?by[parent[x[0]]]:x;let got=false;if(stop(h))for(let i=all.indexOf(h)-1;i>=0;i--){const y=all[i];if(isT(y)){put(y[0]);got=true}else if(stop(y)&&(got||!S.skip[y[0]]||where[y[0]]!=where[h[0]]))break}
+ if(!isT(x))S.last=x[0];sync()};
+// Before 2027, graces and locations were ticked with the item after them, so on a tie the item wins.
+const later=(x,b)=>!b||S.done[x[0]]>S.done[b[0]]||S.done[x[0]]==S.done[b[0]]&&isG(b)&&!isG(x);
+const lastTicked=()=>{let b=null;for(const x of all)if(S.done[x[0]]&&!isT(x)&&later(x,b))b=x;return b}; // the main item of the latest press comes first in the list
 const untickIt=x=>{delete S.done[x[0]];kidsFor(x[0]).forEach(id=>delete S.done[id]);sync();if(S.last==x[0]){const l=lastTicked();S.last=l?l[0]:0}};
 // A run remembers its area by that area's first item (at), so added areas don't shift it.
 const clean=d=>{const s={...blank(),...d},b=BASE[s.cur]||BASE[0];s.cur=aw[s.at]??where[s.at]??aw[b.i[0][0]]??0;s.at=D[s.cur].first;const was=S;S=s;sync();S=was;return s};
 const must=r=>{if(r.error)throw r.error;return r.data};
 
-const ending=()=>all.every(x=>isG(x)||S.done[x[0]])?'Run complete':'Missed items left';
-// Warps on the way to an item, as short lines shown just above its name. They come from the Warp points drawn on its path, and on the paths of the graces and locations passed on the way there.
+const ending=()=>all.every(x=>isT(x)||S.done[x[0]])?'Run complete':'Missed items left';
+// Warps on the way to an item, as short lines shown just above its name. They come from the Warp points drawn on its path, and from a teleport just before it.
 // A warp with no label takes the name of the pinned Site of Grace it lands on, if there is one.
-const warpsTo=x=>{const rows=[x],o=[];for(let i=all.indexOf(x)-1;i>=0;i--){if(isSub(all[i]))continue;if(!isG(all[i]))break;rows.unshift(all[i])}
+const warpsTo=x=>{const rows=[x],o=[];for(let i=all.indexOf(x)-1;i>=0;i--){if(isSub(all[i]))continue;if(!isT(all[i]))break;rows.unshift(all[i])}
  const add=l=>{l=(l||'').replace(PRE,'').replace(/[\s(,\-]*\bsite of grace\b.*$/i,'').trim();const t=l?'Warp to '+l:'Warp';if(o[o.length-1]!=t)o.push(t)};
  for(const y of rows){if(kind(y)=='tele')add(graceName(y));for(const p of(pins[y[0]]||{}).pts||[])if(p.t=='warp'){let l=p.l;if(!l){const g=all.find(z=>kind(z)=='grace'&&pinned(z[0])&&pins[z[0]].m==p.m&&Math.hypot(pins[z[0]].x-p.x,pins[z[0]].y-p.y)<20);l=g&&graceName(g)}add(l)}}
  return o.slice(-2)};
+// Viewers see a grace as "Collect Site of Grace" with its name below, unless its own name already says what to do there.
+const isCol=x=>kind(x)=='grace'&&!/^\W*(rest|collect|get)\b/i.test(name(x)),title=x=>isCol(x)?'Collect Site of Grace':who(x),spot=x=>isCol(x)?graceName(x):place(x);
 function overlay(flash){
  const s=D[S.cur],todo=next(60),up=[];for(const y of todo){const t=isBuy(y)?by[parent[y[0]]]:y;if(!up.includes(t))up.push(t);if(up.length==3)break}
  let g=S.done[S.last]&&by[S.last];const shopping=g&&isBuy(g)&&!S.done[parent[g[0]]]&&up[0]&&up[0][0]==parent[g[0]]; // partway through a merchant
- if(g&&isBuy(g)){if(S.done[parent[g[0]]])g=by[parent[g[0]]];else{g=null;for(const y of all)if(stop(y)&&S.done[y[0]]&&(!g||S.done[y[0]]>S.done[g[0]]))g=y}}
+ if(g&&isBuy(g)){if(S.done[parent[g[0]]])g=by[parent[g[0]]];else{g=null;for(const y of all)if(stop(y)&&S.done[y[0]]&&later(y,g))g=y}}
  // What to buy from the merchant viewers are at: six lines at most, following the one that's next.
  const buying=m=>{const k=kidsFor(m[0]).filter(id=>!S.skip[id]),n=k.findIndex(id=>!S.done[id]),at=Math.max(0,Math.min(n-2,k.length-6)),d=k.filter(id=>S.done[id]).length;
   return `<div class="buy">${k.slice(at,at+6).map(id=>`<span class="cut ${S.done[id]?'b':id==k[n]?'c':''} ${shopping&&id==S.last?'fresh':''}">${E(name(by[id]))}</span>`).join('')}${k.length>1?`<span class="n">${d} of ${k.length} bought</span>`:''}</div>`};
@@ -519,7 +523,7 @@ function overlay(flash){
  const extra=x=>{const k=kidsFor(x[0]).filter(id=>S.done[id]).map(id=>by[id]);return k.length?`<div class="with">${k.slice(0,k.length>5?4:5).map((y,i)=>`<span class="cut" style="--i:${i}">${E(name(y))}</span>`).join('')}${k.length>5?`<span style="--i:4">and ${k.length-4} more</span>`:''}</div>`:''};
  // What will come with an item that isn't ticked yet: drops and rewards, up to five under the one viewers are at and two under the ones after it.
  const drops=(x,most)=>{const k=kidsFor(x[0]).filter(id=>!S.skip[id]),n=k.length>most?most-(most>2?1:0):k.length;return k.length?`<div class="with soon">${k.slice(0,n).map(id=>`<span class="cut">${E(name(by[id]))}</span>`).join('')}${k.length>n?`<span>and ${k.length-n} more</span>`:''}</div>`:''};
- const li=(x,c)=>{const tw=c=='now'&&who(x)!=name(x),wp=c=='done'?[]:warpsTo(x);return `<li class="${c} ${wp.length?'wpd':''}" style="--n:${wp.length}">${wp.map(w=>`<span class="cut wp">${E(w)}</span>`).join('')}<div class="cut">${E(who(x))}</div>${c!='done'&&(tw||place(x))?`<span class="${tw?'wrap talk':'cut'}">${E(tw?label(x):place(x))}</span>`:''}${c=='done'?extra(x):isM(x)?c=='now'&&kidsFor(x[0]).length?buying(x):'':drops(x,c=='now'?5:2)}</li>`};
+ const li=(x,c)=>{const tw=c=='now'&&who(x)!=name(x),wp=c=='done'?[]:warpsTo(x);return `<li class="${c} ${wp.length?'wpd':''}" style="--n:${wp.length}">${wp.map(w=>`<span class="cut wp">${E(w)}</span>`).join('')}<div class="cut">${E(title(x))}</div>${c!='done'&&(tw||spot(x))?`<span class="${tw?'wrap talk':'cut'}">${E(tw?label(x):spot(x))}</span>`:''}${c=='done'?extra(x):isM(x)?c=='now'&&kidsFor(x[0]).length?buying(x):'':drops(x,c=='now'?5:2)}</li>`};
  return `<div class="ov ${flash?shopping?'bought':'got':''}"><div class="sec">${E(area(s))}</div><ul>${g?li(g,'done'):''}${up.map((x,i)=>li(x,i?'':'now')).join('')||`<li class="now">${ending()}</li>`}</ul><div class="num">${nDone(s)} of ${counted(s).length}</div></div>`}
 
 /* ---------- route map ---------- */
@@ -587,15 +591,15 @@ function leg(id){
  if(!by[id]||isSub(by[id]))return null;const p=pinOf(id),L=points(id).map((q,i)=>({...q,i}));if(p)L.push({m:p.m,x:p.x,y:p.y,i:null});if(!L.length)return null;
  const prev=kind(by[id])!='tele'&&prior(id);if(prev&&L[0].t!='warp'&&prev.m==L[0].m)L.unshift({m:prev.m,x:prev.x,y:prev.y,i:-1});
  return pieces(L)}
-// The whole way to an item from the last pinned item, straight through any Sites of Grace between them.
-function trip(id){ // graces and locations bend the path, but their icons wait until they're reached
- const rows=[];let start=null;for(let i=all.findIndex(x=>x[0]==id)-1;i>=0;i--){const y=all[i];if(isSub(y))continue;if(isG(y))rows.unshift(y);else if(pinned(y[0])){start=pinned(y[0]);break}}
+// The whole way to an item from the last pinned stop.
+function trip(id){ // teleports on the way restart it
+ const rows=[];let start=null;for(let i=all.findIndex(x=>x[0]==id)-1;i>=0;i--){const y=all[i];if(isSub(y))continue;if(isT(y))rows.unshift(y);else if(pinOf(y[0])){start=pinOf(y[0]);break}}
  const L=start?[{m:start.m,x:start.x,y:start.y,i:-1}]:[],add=q=>L.push({...q,i:-2});
  for(const y of rows){points(y[0]).forEach(add);const p=pinOf(y[0]);if(p)add({m:p.m,x:p.x,y:p.y,l:graceName(y),g:1,t:kind(y)=='tele'?'warp':'dot'})}
- points(id).forEach(add);const p=pins[id];L.push({m:p.m,x:p.x,y:p.y,i:null});
+ points(id).forEach(add);const p=pinOf(id);L.push({m:p.m,x:p.x,y:p.y,i:null});
  if(start&&L[1].m!=start.m)L.shift();return pieces(L)}
 // What viewers see: only the stretch after the last warp.
-const shown=id=>{if(isSub(by[id]))id=parent[id];const g=pinned(id)&&trip(id);if(!g)return null;let i=g.length-1;while(i>0&&g[i][0].t!='warp')i--;return g.slice(i)};
+const shown=id=>{if(isSub(by[id]))id=parent[id];const g=pinOf(id)&&trip(id);if(!g)return null;let i=g.length-1;while(i>0&&g[i][0].t!='warp')i--;return g.slice(i)};
 const ART={warp:'<path d="M12 1c2 6 4 8 10 11-6 3-8 5-10 11C10 17 8 15 2 12 8 9 10 7 12 1Z" fill="#ffe48a" stroke="#3a2500" stroke-width="1.6"/><path d="M12 6v12" stroke="#fff" stroke-width="1.6"/>',
  down:'<circle cx="12" cy="12" r="10.5" fill="#0f2c4d" stroke="#7be0ff" stroke-width="2"/><path d="M12 6v11m-5-5 5 5 5-5" fill="none" stroke="#fff" stroke-width="2.4"/>',
  up:'<circle cx="12" cy="12" r="10.5" fill="#0f2c4d" stroke="#7be0ff" stroke-width="2"/><path d="M12 18V7m-5 5 5-5 5 5" fill="none" stroke="#fff" stroke-width="2.4"/>',
@@ -656,7 +660,7 @@ function miniMap(el){
  const box=el.querySelector('.mv'),cap=el.querySelector('.mcap'),m=makeMap(box,{zoomControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,touchZoom:false,inertia:false}),lay=L.layerGroup().addTo(m);
  let at='',timer,fade,first=true,shownIcons=null;m.setView([0,0],-3);
  const paint=(id,g,n,of,jump)=>{
-  const k=Math.max(.6,box.clientHeight/340),p=pins[isSub(by[id])?parent[id]:id],mid=g[0].m,b=L.latLngBounds(g.map(P)),end=g[g.length-1];
+  const k=Math.max(.6,box.clientHeight/340),p=pinOf(isSub(by[id])?parent[id]:id),mid=g[0].m,b=L.latLngBounds(g.map(P)),end=g[g.length-1];
   const go=()=>{lay.clearLayers();m.invalidateSize({animate:false});const moved=m.which()!=mid;m.use(mid);
    const pad=44*k;let z=m.getBoundsZoom(b,false,L.point(pad*2,pad*2+30*k));if(!isFinite(z)||z>CAP)z=CAP;if(p.z!=null&&end.i==null)z=p.z;
    const c=m.unproject(m.project(b.getCenter(),z).add([0,14*k]),z);
@@ -669,13 +673,13 @@ function miniMap(el){
    F.forEach((q,i)=>{const o=px(q),w=q.l.length*fs*.29+2,box=[o.x-w,o.y+sz/2,o.x+w,o.y+sz/2+fs*1.15],lab=!taken.some((t,j)=>j!=i&&hit(t,box));if(lab)taken.push(box);const key=mid+q.key;now.add(key);
     L.marker(P(q),{icon:named(q,sz,lab,shownIcons&&!shownIcons.has(key)?'pop':''),interactive:false,zIndexOffset:400}).addTo(lay)});
    shownIcons=new Set([...(shownIcons||[]),...now]);for(const q of shownIcons)if(q.startsWith(mid)&&!now.has(q))shownIcons.delete(q);
-   if(end.i==null)L.marker(P(end),{icon:graceOf(by[id])?way('grace',34*k,'goal'):isNpc(by[id])?way('npc',38*k,'goal'):pinIcon(by[id],34*k,'goal'),interactive:false,zIndexOffset:900}).addTo(lay);
+   if(end.i==null)L.marker(P(end),{icon:isG(by[id])||graceOf(by[id])?way(artOf(by[id]),34*k,'goal'):isNpc(by[id])?way('npc',38*k,'goal'):pinIcon(by[id],34*k,'goal'),interactive:false,zIndexOffset:900}).addTo(lay);
    if(jump||moved)m.setView(c,z,{animate:false});else m.flyTo(c,z,{duration:1.6});
    const w=g[0].t=='warp'?g[0]:null,out=end.t?end:null;
    cap.textContent=w?'Warp to '+(w.l||MAPS[mid].name):out?(out.l||WAYS[out.t]):MAPS[mid].name;el.classList.add('show')};
   clearTimeout(fade);const cut=jump||m.which()!=mid||g[0].t=='warp';
   if(first||!cut){first=false;go()}else{el.classList.remove('show');jump=true;fade=setTimeout(go,420)}};
- return{map:m,show(id,force){if(id!=null&&by[id]&&isSub(by[id]))id=parent[id];const s=id&&shown(id),key=JSON.stringify([id,s,iconOf(by[id]),s&&(pins[id]||{}).z,s&&[...new Set(s.map(g=>g[0].m))].map(found)]);if(key==at&&!force)return;const same=at&&JSON.parse(at)[0]==id;at=key;
+ return{map:m,show(id,force){if(id!=null&&by[id]&&isSub(by[id]))id=parent[id];const s=id&&shown(id),key=JSON.stringify([id,s,s&&isG(by[id])?artOf(by[id]):iconOf(by[id]),s&&(pins[id]||{}).z,s&&[...new Set(s.map(g=>g[0].m))].map(found)]);if(key==at&&!force)return;const same=at&&JSON.parse(at)[0]==id;at=key;
   clearInterval(timer);if(!s||!s.length){clearTimeout(fade);el.classList.remove('show');first=true;return}
   let n=0;paint(id,s[0],0,s.length,same||force);if(s.length>1)timer=setInterval(()=>{n=(n+1)%s.length;paint(id,s[n],n,s.length,true)},7000)}}}
 
@@ -700,7 +704,7 @@ async function mapStart(){
  const R=e=>({m:big.which(),x:Math.round(Math.min(MAPS[big.which()].w,Math.max(0,e.lng))),y:Math.round(Math.min(MAPS[big.which()].h,Math.max(0,-e.lat)))});
  const before=prior,spots=l=>l.filter(x=>!isSub(x));
  // The preview shows the way to the next real item, since that is where viewers see a grace.
- const preview=()=>{let x=by[sel];if(x&&isG(x)){const i=all.indexOf(x);x=all.slice(i+1).find(stop)}return $('prevon').checked&&x&&pinned(x[0])?x[0]:null};
+ const preview=()=>{let x=by[sel];if(x&&isT(x)){const i=all.indexOf(x);x=all.slice(i+1).find(stop)}return $('prevon').checked&&x&&pinOf(x[0])?x[0]:null};
  const see=()=>{const g=(leg(sel)||[]).pop(),p=g?g[g.length-1]:before(sel);if(!p||!MAPS[p.m])return;big.use(p.m);
   if(g&&g.length>1)big.fitBounds(L.latLngBounds(g.map(P)),{padding:[120,120],maxZoom:.5,animate:false});else big.setView(P(p),Math.max(big.getZoom(),-.5),{animate:false})};
  // Following the checklist: when what's next on it changes (side buttons in OBS, or ticks on the page), the map goes to that item.
@@ -891,7 +895,7 @@ async function point(id){must(await db.from('er_state').upsert({id:'current',dat
 /* ---------- checklist ---------- */
 function draw(){
  const fo=document.activeElement,fi=fo&&fo.closest('.ed')&&fo.id,fs=fi&&[fo.selectionStart,fo.selectionEnd];
- const every=all.filter(x=>!isG(x)),n=every.filter(x=>S.done[x[0]]).length,miss=every.filter(x=>S.skip[x[0]]&&!S.done[x[0]]).length,up=next(1)[0];
+ const every=all.filter(x=>!isT(x)),n=every.filter(x=>S.done[x[0]]).length,miss=every.filter(x=>S.skip[x[0]]&&!S.done[x[0]]).length,up=next(1)[0];
  const L_=mode=='level'&&plan(),Q_=mode=='quest';$('mini').innerHTML=Q_?questView(false):L_?levelView(false):overlay(false);
  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode==(Q_?'quest':L_?'level':'list')));
  $('lvl').hidden=!L_;$('qst').hidden=!Q_;document.querySelector('.tools').hidden=document.querySelector('.list').hidden=!!(L_||Q_);if(Q_)drawQuest();
@@ -903,14 +907,14 @@ function draw(){
  $('pick').innerHTML=D.map((s,i)=>`<option value="${i}">${E(area(s))} (${nDone(s)}/${counted(s).length})</option>`).join('');$('pick').value=view;
  const q=$('q').value.trim().toLowerCase(),f=$('show').value,wide=q||f=='miss'||f=='gone';
  let L=f=='gone'?gone:wide?all:D[view].i;if(q)L=L.filter(x=>(name(x)+' '+sub(x)).toLowerCase().includes(q));
- if(f=='left')L=L.filter(x=>!S.done[x[0]]);if(f=='miss')L=L.filter(x=>!isG(x)&&S.skip[x[0]]&&!S.done[x[0]]);
+ if(f=='left')L=L.filter(x=>!S.done[x[0]]);if(f=='miss')L=L.filter(x=>!isT(x)&&S.skip[x[0]]&&!S.done[x[0]]);
  $('head').innerHTML=wide?`<h2>${f=='gone'?'Removed items':q?'Search results':'Missed so far'}</h2><p class="dim">${L.length>150?'First 150 of ':''}${L.length} found</p>`:
  `<h2>${E(area(D[view]))}</h2><div class="row"><button id="rename">Rename area</button><button id="additem">Add item</button><button id="addarea">Add area</button>${view==S.cur?(view<D.length-1?'<button class="go" id="move">Move on to next area</button>':''):'<button class="go" id="here">I’m here now</button>'}</div>${[akey(D[view]),'new:'+endOf(view)].includes(editing)?form():''}`;
  $('items').innerHTML=L.slice(0,150).map(x=>{const below=editing=='add:'+x[0]?form():'';if(editing==x[0]||editing=='split:'+x[0])return form();
  if(f=='gone')return `<div class="it"><div style="padding:10px 0"><b>${E(name(x))}</b><small>${E(sub(x))}</small></div><div class="acts"><button data-back="${x[0]}">Put back</button></div></div>`;const on=!!S.done[x[0]],sk=S.skip[x[0]]&&!on,t=sub(x);
  const kd=kind(x),kid=isSub(x),note=kid?(isBuy(x)?'Bought from ':'Drops from ')+who(by[parent[x[0]]]):kd=='loc'?'Location, shown on the map once you get there':kd=='tele'?'Teleport to a Site of Grace':kd=='grace'?'Site of Grace, shown on the map once you get there':visit(x)?why(x):'';
  const can=!wide&&f=='all',V=D[view],G=can?(kid?V.i:V.i.filter(y=>!isSub(y))):[],k=can?G.indexOf(x):0,one=G.length<2;
-  return `<div class="it ${on?'on':''} ${isBoss(x)?'boss':''} ${kid?'kid':''} ${isG(x)?'grc':''} ${kd=='loc'?'loc':kd=='merch'?'mer':''}" data-id="${x[0]}">${can?`<span class="grip" draggable="${!one}" data-g="${x[0]}" title="Drag to move" aria-hidden="true"></span>`:''}<label><input type="checkbox" id="i${x[0]}" data-r="${x[0]}" ${on?'checked':''}><span><b>${E(name(x))}</b>${note?`<small class="kind">${E(note)}</small>`:''}${t?`<small>${E(t)}</small>`:''}</span></label><div class="acts">${on||isG(x)||kid&&!isBuy(x)?'':`<button data-s="${x[0]}">${sk?'Missed, put back':'Skip for now'}</button>`}${can?`<button class="mv" data-mv="-1:${x[0]}" aria-label="Move ${E(name(x))} up" title="${k||!view?'Move up':'Move to the area above'}" ${(k==0&&(one||!view))?'disabled':''}>↑</button><button class="mv" data-mv="1:${x[0]}" aria-label="Move ${E(name(x))} down" title="${k<G.length-1||view==D.length-1?'Move down':'Move to the area below'}" ${(k==G.length-1&&(one||view==D.length-1))?'disabled':''}>↓</button>`:''}<button data-e="${x[0]}" aria-label="Edit ${E(name(x))}">Edit</button>${MAPS&&!kid?`<a href="?map=${x[0]}" target="er-map" style="color:var(--dim);font-size:15px;padding:10px 8px" aria-label="Map for ${E(name(x))}">Map</a>`:''}</div></div>`+below}).join('')||'<p class="dim" style="padding:20px 0">Nothing here. Change the filter or search to see more.</p>';
+  return `<div class="it ${on?'on':''} ${isBoss(x)?'boss':''} ${kid?'kid':''} ${isG(x)?'grc':''} ${kd=='loc'?'loc':kd=='merch'?'mer':''}" data-id="${x[0]}">${can?`<span class="grip" draggable="${!one}" data-g="${x[0]}" title="Drag to move" aria-hidden="true"></span>`:''}<label><input type="checkbox" id="i${x[0]}" data-r="${x[0]}" ${on?'checked':''}><span><b>${E(name(x))}</b>${note?`<small class="kind">${E(note)}</small>`:''}${t?`<small>${E(t)}</small>`:''}</span></label><div class="acts">${on||isT(x)||kid&&!isBuy(x)?'':`<button data-s="${x[0]}">${sk?'Missed, put back':'Skip for now'}</button>`}${can?`<button class="mv" data-mv="-1:${x[0]}" aria-label="Move ${E(name(x))} up" title="${k||!view?'Move up':'Move to the area above'}" ${(k==0&&(one||!view))?'disabled':''}>↑</button><button class="mv" data-mv="1:${x[0]}" aria-label="Move ${E(name(x))} down" title="${k<G.length-1||view==D.length-1?'Move down':'Move to the area below'}" ${(k==G.length-1&&(one||view==D.length-1))?'disabled':''}>↓</button>`:''}<button data-e="${x[0]}" aria-label="Edit ${E(name(x))}">Edit</button>${MAPS&&!kid?`<a href="?map=${x[0]}" target="er-map" style="color:var(--dim);font-size:15px;padding:10px 8px" aria-label="Map for ${E(name(x))}">Map</a>`:''}</div></div>`+below}).join('')||'<p class="dim" style="padding:20px 0">Nothing here. Change the filter or search to see more.</p>';
  $('undo').disabled=!undo.length;
  if(fi&&$(fi)&&editing){$(fi).focus({preventScroll:true});$(fi).setSelectionRange&&$(fi).setSelectionRange(...fs)}}
 /* ---------- leveling plan ---------- */
@@ -965,7 +969,7 @@ function form(){
  const [m,id]=editing.includes?.(':')?editing.split(':'):[String(editing).startsWith('area-')?'area':'item',String(editing)],e=edits[id]||{};
  const inp=(k,l,n=140)=>`<label>${l}<input type="text" name="${k}" id="ed${k}" maxlength="${n}" value="${E(draft[k]||'')}"></label>`;
  const item=inp('n',m=='new'?'First item in it':'Name')+inp('p','Place, shown under the name in the video')+`<label>Details, shown only on this page<textarea name="d" id="edd" rows="2" maxlength="600">${E(draft.d||'')}</textarea></label>`;
- const pickKind=`<label>What it is<select name="k" id="edk">${[['','Item or boss'],['sub','Drops from the boss above, or bought from the merchant above'],['merch','Merchant'],['grace','Site of Grace on the way'],['tele','Teleport to a Site of Grace'],['loc','Location on the way (dungeon, ruins, town)']].map(([v,l])=>`<option value="${v}" ${(draft.k||'')==v?'selected':''}>${l}</option>`).join('')}</select></label><label>Icon on the map<select name="c" id="edc"><option value="">Usual icon</option><option value="1" ${draft.c=='1'?'selected':''}>Chest (an item you get from a chest)</option><option value="b" ${draft.c=='b'?'selected':''}>Boss</option></select></label>`;
+ const pickKind=`<label>What it is<select name="k" id="edk">${[['','Item or boss'],['sub','Drops from the boss above, or bought from the merchant above'],['merch','Merchant'],['grace','Site of Grace'],['tele','Teleport to a Site of Grace'],['loc','Location (dungeon, ruins, town)']].map(([v,l])=>`<option value="${v}" ${(draft.k||'')==v?'selected':''}>${l}</option>`).join('')}</select></label><label>Icon on the map<select name="c" id="edc"><option value="">Usual icon</option><option value="1" ${draft.c=='1'?'selected':''}>Chest (an item you get from a chest)</option><option value="b" ${draft.c=='b'?'selected':''}>Boss</option></select></label>`;
  const x=(k,l)=>`<button type="button" data-x="${k}">${l}</button>`;
  return `<form class="ed" style="width:100%">${m=='item'||m=='add'?item+pickKind:inp('a',m=='area'?'Area name':'New area name')+(m=='new'?item:'')}<div class="row"><button class="go">${{item:'Save changes',area:'Save changes',add:'Add item',split:'Start area here',new:'Add area'}[m]}</button>${x('cancel','Cancel')}${
  m=='item'?x('add','Add item below')+(isSub(by[id])||aw[id]!=null||home[id]!=D[where[id]].first||D[where[id]].i[0][0]==id?'':x('split','Start new area here'))+(e.n&&e.after==null?x('restore','Restore original text'):'')+x('remove','Remove item'):''}${
@@ -1043,7 +1047,7 @@ $('body').addEventListener('click',e=>{const x=e.target.dataset.x,id=editing;
  if(e.target.id=='additem')edit('add:'+D[view].i[D[view].i.length-1][0],{});
  if(e.target.id=='addarea')edit('new:'+endOf(view),{})});
 const act=f=>{undo.push(JSON.stringify([S,D[view].first]));if(undo.length>50)undo.shift();f();sync();save();draw()};
-const roll=()=>{const was=S.cur;while(S.cur<D.length-1&&!D[S.cur].i.some(x=>open(x)&&!isG(x)))S.cur++;if(S.cur!=was)view=S.cur};
+const roll=()=>{const was=S.cur;while(S.cur<D.length-1&&!D[S.cur].i.some(x=>open(x)&&!isT(x)))S.cur++;if(S.cur!=was)view=S.cur};
 const navTo=()=>{const b=$('nav').querySelector('[aria-current=true]');if(b)$('nav').scrollTop=b.offsetTop-150};
 const go=v=>{view=v;$('q').value='';if(['miss','gone'].includes($('show').value))$('show').value='all';draw()};
 function use(r){run=r.id;base=copy(r.data);S=clean(copy(r.data));view=S.cur;undo=[];$('body').hidden=false;$('new').hidden=true;draw();navTo()}
@@ -1068,7 +1072,7 @@ $('nav').onclick=e=>{const b=e.target.closest('[data-v]');if(b)go(+b.dataset.v)}
 $('pick').onchange=e=>go(+e.target.value);
 $('items').onchange=e=>{const r=e.target.dataset.r;if(!r)return;act(()=>{if(e.target.checked){tickIt(by[r]);roll()}else untickIt(by[r])});$('i'+r)?.focus({preventScroll:true});navTo()};
 $('items').onclick=e=>{const r=e.target.dataset.s;if(r)act(()=>{const ids=[r,...kidsFor(r)];if(S.skip[r])ids.forEach(i=>delete S.skip[i]);else{ids.forEach(i=>{if(!S.done[i])S.skip[i]=1});sync();roll()}})};
-$('head').onclick=e=>{if(e.target.id=='move')act(()=>{D[S.cur].i.forEach(x=>{if(open(x)&&!isG(x))S.skip[x[0]]=1});S.cur++;roll();view=S.cur});
+$('head').onclick=e=>{if(e.target.id=='move')act(()=>{D[S.cur].i.forEach(x=>{if(open(x)&&!isT(x))S.skip[x[0]]=1});S.cur++;roll();view=S.cur});
  if(e.target.id=='here')act(()=>{S.cur=view});if(/^(move|here)$/.test(e.target.id))navTo()};
 $('q').oninput=draw;$('show').onchange=draw;
 $('undo').onclick=()=>{if(!undo.length)return;const[o,v]=JSON.parse(undo.pop());S=clean({...o,lv:S.lv});view=aw[v]??where[v]??S.cur;save();draw();navTo()};

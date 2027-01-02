@@ -575,10 +575,11 @@ const inside=id=>!!(MAPS&&MAPS[id]&&MAPS[id].in),capOf=id=>inside(id)&&MAPS[id].
 // The interior map for a place, by its name ("Rear Gael Tunnel" finds "Gael Tunnel").
 const plainName=t=>String(t||'').toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 const mapFor=x=>{const a=' '+plainName(name(x))+' ';return a.trim()?Object.keys(MAPS||{}).find(k=>inside(k)&&[MAPS[k].name,...(MAPS[k].also||[])].some(n=>a.includes(' '+plainName(n)+' '))):undefined};
+const isExit=x=>kind(x)=='loc'&&/^exit\b/i.test(name(x).trim());
 // The interior an item is probably in: its own name's, or that of the location just before it. A Site of Grace somewhere else, or ten items, means you've left.
-const roomOf=id=>{const i=all.findIndex(x=>x[0]==id);if(i<0||kind(all[i])=='loc')return;let n=0;for(let j=i;j>=0&&n<=10;j--){const x=all[j];if(isSub(x))continue;if(isG(x)){const k=mapFor(x);if(k||kind(x)=='loc'||kind(x)=='tele')return k;if(kind(x)=='grace')return}n++}};
-// Where you come back out of an interior: that place's own pin, if it's on the map the way goes on with.
-const exitPin=(id,m,room)=>{for(let j=all.findIndex(x=>x[0]==id)-1;j>=0;j--)if(kind(all[j])=='loc'&&mapFor(all[j])==room){const p=pinOf(all[j][0]);return p&&p.m==m?p:null}return null};
+const roomOf=id=>{const i=all.findIndex(x=>x[0]==id);if(i<0||kind(all[i])=='loc')return;let n=0;for(let j=i;j>=0&&n<=10;j--){const x=all[j];if(isSub(x))continue;if(isG(x)){if(isExit(x))return;const k=mapFor(x);if(k||kind(x)=='loc'||kind(x)=='tele')return k;if(kind(x)=='grace')return}n++}};
+// Where you come back out of an interior: that place's own pin, if it's on the map the way goes on with. "Exit ..." stops are pinned inside, so they're passed over.
+const exitPin=(id,m,room)=>{for(let j=all.findIndex(x=>x[0]==id)-1;j>=0;j--)if(kind(all[j])=='loc'&&mapFor(all[j])==room){const p=pinOf(all[j][0]);if(p&&p.m==m)return p}return null};
 const getMaps=async()=>{try{const r=await fetch('maps/maps.json',{cache:'no-cache'});if(r.ok){const m=await r.json();if(Object.keys(m).length)MAPS=m}else if(r.status!=404)throw r.status}catch(e){console.error(e);return false}return true};
 const script=(tag,o)=>new Promise((ok,no)=>{const s=Object.assign(document.createElement(tag),o,{onload:ok,onerror:no});document.head.append(s)});
 const leaflet=async()=>{if(window.L)return;const b='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet';await Promise.all([script('link',{rel:'stylesheet',href:b+'.css'}),script('script',{src:b+'.js'})])};
@@ -609,6 +610,8 @@ function trip(id){ // teleports on the way restart it
  const L=start?[{m:start.m,x:start.x,y:start.y,i:-1}]:[],add=q=>L.push({...q,i:-2});
  for(const y of rows){points(y[0]).forEach(add);const p=pinOf(y[0]);if(p)add({m:p.m,x:p.x,y:p.y,l:graceName(y),g:1,t:kind(y)=='tele'?'warp':'dot'})}
  points(id).forEach(add);const p=pinOf(id);L.push({m:p.m,x:p.x,y:p.y,i:null});
+ // Just after an "Exit ..." stop, the way starts outside: dots still drawn in the interior are left out.
+ if(from&&isExit(from)&&inside(start.m)&&p.m!=start.m)while(L.length>2&&L[1].m==start.m)L.splice(1,1);
  if(start&&L[1].m!=start.m){L.shift();const e=inside(start.m)&&L[0].t!='warp'&&exitPin(id,L[0].m,start.m);if(e)L.unshift({m:e.m,x:e.x,y:e.y,i:-1})}
  // Already inside, or standing at the entrance: leave out what's left of an old path drawn on the world map.
  if(start&&inside(p.m)&&(start.m==p.m?!L.some(q=>q.t=='warp'):(kind(from)=='loc'||roomOf(from[0])==p.m)&&!L.some(q=>q.t&&q.t!='dot'))){let i=L.length-1;while(i>0&&L[i-1].m==p.m)i--;L.splice(0,i)}

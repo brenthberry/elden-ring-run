@@ -62,6 +62,7 @@ body.obs{background:transparent!important;overflow:hidden;--u:1vw}
 .mbox{position:relative;height:calc(19*var(--u));padding:calc(.16*var(--u));background:#7be0ff;clip-path:polygon(4% 0,100% 0,100% 95%,96% 100%,0 100%,0 5%)}
 .mbox>div{height:100%;background:#10243a;clip-path:polygon(4% 0,100% 0,100% 95%,96% 100%,0 100%,0 5%)}
 .mv{isolation:isolate}.mcap{position:absolute;z-index:2;left:0;right:0;bottom:0;padding:calc(1.6*var(--u)) calc(1.8*var(--u)) calc(.6*var(--u));background:linear-gradient(#06182c00,#06182ce6 55%);text-shadow:0 0 .3em #06182c}
+.mcap .two{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-wrap:balance;line-height:1.1;padding-bottom:.06em}.mcap .cut{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.82em;font-weight:400;color:#cfe6f8}
 /* Map pieces overlap by a pixel to hide the joins, so they must not add their colours together there. */
 .leaflet-container img.leaflet-tile{mix-blend-mode:normal!important}.leaflet-container{background:#10243a!important;font:inherit}
 .gem{display:block;transform:rotate(45deg);background:#0f2c4d;border:2px solid #7be0ff;box-shadow:0 0 0 2px #06182c}
@@ -668,6 +669,8 @@ const trail=(g,layer,s=1)=>{const ll=g.map(P);if(ll.length<2)return;
  L.polyline(ll,{color:'#06182c',weight:9*s,opacity:.8,interactive:false}).addTo(layer);
  L.polyline(ll,{color:'#7be0ff',weight:5*s,dashArray:`${.1*s} ${9*s}`,interactive:false}).addTo(layer);};
 
+// The words on the small map: what viewers are going to, and below it how to get there, what it's about or where it is.
+const capt=(x,way,mid)=>{const t=title(x),d=way||(who(x)!=name(x)?label(x):spot(x))||MAPS[mid].name;return `<b class="two">${E(t)}</b>${d&&d!=t?`<span class="cut">${E(d)}</span>`:''}`};
 // The small map for the video.
 function miniMap(el){
  el.innerHTML='<div class="mbox"><div><div class="mv" style="height:100%"></div><div class="mcap"></div></div></div>';
@@ -676,8 +679,8 @@ function miniMap(el){
  const paint=(id,g,n,of,jump)=>{
   const k=Math.max(.6,box.clientHeight/340),p=pinOf(isSub(by[id])?parent[id]:id),mid=g[0].m,b=L.latLngBounds(g.map(P)),end=g[g.length-1];
   const go=()=>{lay.clearLayers();m.invalidateSize({animate:false});const moved=m.which()!=mid;m.use(mid);
-   const pad=44*k;let z=m.getBoundsZoom(b,false,L.point(pad*2,pad*2+30*k));if(!isFinite(z)||z>capOf(mid))z=capOf(mid);if(p.z!=null&&end.i==null)z=p.z;
-   const c=m.unproject(m.project(b.getCenter(),z).add([0,14*k]),z);
+   const pad=44*k;let z=m.getBoundsZoom(b,false,L.point(pad*2,pad*2+50*k));if(!isFinite(z)||z>capOf(mid))z=capOf(mid);if(p.z!=null&&end.i==null)z=p.z;
+   const c=m.unproject(m.project(b.getCenter(),z).add([0,24*k]),z);
    trail(g,lay,k);const warps=g.filter(q=>WAYS[q.t]);
    warps.forEach(q=>L.marker(P(q),{icon:way(q.t,34*k),interactive:false,zIndexOffset:500}).addTo(lay));
    // Icons stay once reached. A name is left off where it would cover another icon or name; the nearest to the goal go first.
@@ -690,10 +693,10 @@ function miniMap(el){
    if(end.i==null)L.marker(P(end),{icon:isG(by[id])||graceOf(by[id])?way(artOf(by[id]),34*k,'goal'):isNpc(by[id])?way('npc',38*k,'goal'):pinIcon(by[id],34*k,'goal'),interactive:false,zIndexOffset:900}).addTo(lay);
    if(jump||moved)m.setView(c,z,{animate:false});else m.flyTo(c,z,{duration:1.6});
    const w=g[0].t=='warp'?g[0]:null,out=end.t?end:null;
-   cap.textContent=w?'Warp to '+(w.l||MAPS[mid].name):out?(out.l||WAYS[out.t]):MAPS[mid].name;el.classList.add('show')};
+   cap.innerHTML=capt(by[id],w?'Warp to '+(w.l||MAPS[mid].name):out?(out.l||WAYS[out.t]):'',mid);el.classList.add('show')};
   clearTimeout(fade);const cut=jump||m.which()!=mid||g[0].t=='warp';
   if(first||!cut){first=false;go()}else{el.classList.remove('show');jump=true;fade=setTimeout(go,420)}};
- return{map:m,show(id,force){if(id!=null&&by[id]&&isSub(by[id]))id=parent[id];const s=id&&shown(id),key=JSON.stringify([id,s,s&&isG(by[id])?artOf(by[id]):iconOf(by[id]),s&&(pins[id]||{}).z,s&&[...new Set(s.map(g=>g[0].m))].map(found)]);if(key==at&&!force)return;const same=at&&JSON.parse(at)[0]==id;at=key;
+ return{map:m,show(id,force){if(id!=null&&by[id]&&isSub(by[id]))id=parent[id];const s=id&&shown(id),key=JSON.stringify([id,s,s&&isG(by[id])?artOf(by[id]):iconOf(by[id]),s&&(pins[id]||{}).z,s&&capt(by[id],'',s[0][0].m),s&&[...new Set(s.map(g=>g[0].m))].map(found)]);if(key==at&&!force)return;const same=at&&JSON.parse(at)[0]==id;at=key;
   clearInterval(timer);if(!s||!s.length){clearTimeout(fade);el.classList.remove('show');first=true;return}
   let n=0;paint(id,s[0],0,s.length,same||force);if(s.length>1)timer=setInterval(()=>{n=(n+1)%s.length;paint(id,s[n],n,s.length,true)},7000)}}}
 

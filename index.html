@@ -62,7 +62,7 @@ body.obs{background:transparent!important;overflow:hidden;--u:1vw}
 .mbox{position:relative;height:calc(19*var(--u));padding:calc(.16*var(--u));background:#7be0ff;clip-path:polygon(4% 0,100% 0,100% 95%,96% 100%,0 100%,0 5%)}
 .mbox>div{height:100%;background:#10243a;clip-path:polygon(4% 0,100% 0,100% 95%,96% 100%,0 100%,0 5%)}
 .mv{isolation:isolate}.mcap{position:absolute;z-index:2;left:0;right:0;bottom:0;padding:calc(1.6*var(--u)) calc(1.8*var(--u)) calc(.6*var(--u));background:linear-gradient(#06182c00,#06182ce6 55%);text-shadow:0 0 .3em #06182c}
-.mcap .two{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-wrap:balance;line-height:1.1;padding-bottom:.06em}.mcap .cut{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.82em;font-weight:400;color:#cfe6f8}
+.mcap .two{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-wrap:balance;line-height:1.1;padding-bottom:.06em}.mcap .cut{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.82em;font-weight:400;color:#cfe6f8}.mcap .got{color:#ffe9a8}
 /* Map pieces overlap by a pixel to hide the joins, so they must not add their colours together there. */
 .leaflet-container img.leaflet-tile{mix-blend-mode:normal!important}.leaflet-container{background:#10243a!important;font:inherit}
 .gem{display:block;transform:rotate(45deg);background:#0f2c4d;border:2px solid #7be0ff;box-shadow:0 0 0 2px #06182c}
@@ -74,7 +74,7 @@ body.obs{background:transparent!important;overflow:hidden;--u:1vw}
 #maped{display:grid;grid-template-columns:400px minmax(0,1fr);height:100vh}
 #side{overflow-y:auto;padding:16px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:14px}
 #side h1{font-size:26px}#side select,#side input[type=search]{width:100%}
-#mlist{border-top:1px solid var(--line)}.lico{display:inline-block;width:1em;height:1em;margin-right:7px;vertical-align:-.12em}.lico svg{display:block;width:100%;height:100%;overflow:visible}#mlist .buys{margin-left:14px;border-left:2px solid var(--line);border-bottom:1px solid var(--line);padding:4px 0}#mlist .buys label{display:flex;gap:10px;align-items:center;padding:6px 10px;line-height:1.2}#mlist .buys input{flex:none;width:20px;height:20px;margin:0}#mlist button{display:flex;justify-content:space-between;gap:10px;width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:start;padding:8px;line-height:1.2;align-items:center}
+#mlist{border-top:1px solid var(--line)}#mlist .drop{padding:5px 0 7px}#mlist .drop span{display:block;padding:2px 12px;font-size:.9em;color:#ffe9a8}.lico{display:inline-block;width:1em;height:1em;margin-right:7px;vertical-align:-.12em}.lico svg{display:block;width:100%;height:100%;overflow:visible}#mlist .buys{margin-left:14px;border-left:2px solid var(--line);border-bottom:1px solid var(--line);padding:4px 0}#mlist .buys label{display:flex;gap:10px;align-items:center;padding:6px 10px;line-height:1.2}#mlist .buys input{flex:none;width:20px;height:20px;margin:0}#mlist button{display:flex;justify-content:space-between;gap:10px;width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:start;padding:8px;line-height:1.2;align-items:center}
 #mlist button[aria-current=true]{background:var(--acc);color:var(--on)}#mlist small{flex:none;font-size:14px}
 #tools button{padding:6px 12px}#tools button[aria-pressed=true],#tabs button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--on)}
 #mwrap{position:relative}#big{position:absolute;inset:0}#tabs select{padding:6px 10px}#tabs select.on{background:var(--acc);border-color:var(--acc);color:var(--on)}#tabs{position:absolute;z-index:1000;top:12px;left:60px;background:var(--bg);padding:6px;border-radius:3px}
@@ -669,8 +669,9 @@ const trail=(g,layer,s=1)=>{const ll=g.map(P);if(ll.length<2)return;
  L.polyline(ll,{color:'#06182c',weight:9*s,opacity:.8,interactive:false}).addTo(layer);
  L.polyline(ll,{color:'#7be0ff',weight:5*s,dashArray:`${.1*s} ${9*s}`,interactive:false}).addTo(layer);};
 
-// The words on the small map: what viewers are going to, and below it how to get there, what it's about or where it is.
-const capt=(x,way,mid)=>{const t=title(x),d=way||(who(x)!=name(x)?label(x):spot(x))||MAPS[mid].name;return `<b class="two">${E(t)}</b>${d&&d!=t?`<span class="cut">${E(d)}</span>`:''}`};
+// The words on the small map: what viewers are going to, what comes with it (drops and rewards, three lines at most), and below that how to get there, what it's about or where it is.
+const loot=x=>{const k=isM(x)?[]:kidsFor(x[0]).filter(id=>!S.skip[id]),n=k.length>3?2:k.length;return[...k.slice(0,n).map(id=>name(by[id])),...(k.length>n?[`and ${k.length-n} more`]:[])]};
+const capt=(x,way,mid)=>{const t=title(x),d=way||(who(x)!=name(x)?label(x):spot(x))||MAPS[mid].name;return `<b class="two">${E(t)}</b>${loot(x).map(l=>`<span class="cut got">${E(l)}</span>`).join('')}${d&&d!=t?`<span class="cut">${E(d)}</span>`:''}`};
 // The small map for the video.
 function miniMap(el){
  el.innerHTML='<div class="mbox"><div><div class="mv" style="height:100%"></div><div class="mcap"></div></div></div>';
@@ -679,8 +680,8 @@ function miniMap(el){
  const paint=(id,g,n,of,jump)=>{
   const k=Math.max(.6,box.clientHeight/340),p=pinOf(isSub(by[id])?parent[id]:id),mid=g[0].m,b=L.latLngBounds(g.map(P)),end=g[g.length-1];
   const go=()=>{lay.clearLayers();m.invalidateSize({animate:false});const moved=m.which()!=mid;m.use(mid);
-   const pad=44*k;let z=m.getBoundsZoom(b,false,L.point(pad*2,pad*2+50*k));if(!isFinite(z)||z>capOf(mid))z=capOf(mid);if(p.z!=null&&end.i==null)z=p.z;
-   const c=m.unproject(m.project(b.getCenter(),z).add([0,24*k]),z);
+   const pad=44*k,tall=loot(by[id]).length*16;let z=m.getBoundsZoom(b,false,L.point(pad*2,pad*2+(50+tall)*k));if(!isFinite(z)||z>capOf(mid))z=capOf(mid);if(p.z!=null&&end.i==null)z=p.z;
+   const c=m.unproject(m.project(b.getCenter(),z).add([0,(24+tall/2)*k]),z);
    trail(g,lay,k);const warps=g.filter(q=>WAYS[q.t]);
    warps.forEach(q=>L.marker(P(q),{icon:way(q.t,34*k),interactive:false,zIndexOffset:500}).addTo(lay));
    // Icons stay once reached. A name is left off where it would cover another icon or name; the nearest to the goal go first.
@@ -745,8 +746,8 @@ async function mapStart(){
   const ins=Object.keys(MAPS).filter(inside),th=Object.keys(MAPS).filter(k=>!inside(k)).map(k=>`<button data-m="${E(k)}" aria-pressed="${k==cur}">${E(MAPS[k].name)}</button>`).join('')+(ins.length?`<select id="inmap" aria-label="Cave and dungeon maps" class="${inside(cur)?'on':''}"><option value="">Caves and dungeons</option>${ins.map(k=>`<option value="${E(k)}" ${k==cur?'selected':''}>${E(MAPS[k].name)}</option>`).join('')}</select>`:'');
   if(tabHtml!=th)$('tabs').innerHTML=tabHtml=th;
   $('marea').innerHTML=D.map((s,i)=>`<option value="${i}">${E(area(s))} (${spots(s.i).filter(x=>pinOf(x[0])).length}/${spots(s.i).length} pinned)</option>`).join('');$('marea').value=ar;
-  const q=$('mq').value.trim().toLowerCase(),has=x=>(name(x)+' '+sub(x)).toLowerCase().includes(q),LS=spots(q?all.filter(x=>has(x)||isM(x)&&kidsFor(x[0]).some(i=>has(by[i]))):D[ar].i).slice(0,150);
-  $('mlist').innerHTML=LS.map(x=>`<button data-i="${x[0]}" aria-current="${x[0]==sel}"><span>${kind(x)=='loc'?`<i class="lico"><svg viewBox="0 0 24 24">${ART[artOf(x)]}</svg></i>`:isG(x)?`<i class="star ${kind(x)}"></i>`:isM(x)&&S.done[x[0]]?'<span aria-label="Done">✓ </span>':''}${E(name(x))}${kind(x)=='tele'?'<br><small>Teleport</small>':place(x)?`<br><small>${E(place(x))}</small>`:''}</span><small>${lent.has(String(x[0]))?'Same place':pinned(x[0])?'Pinned':isG(x)&&pinOf(x[0])?'Same place':pins[x[0]]?'Path only':'No pin'}</small></button>${isM(x)&&kidsFor(x[0]).length?`<div class="buys" role="group" aria-label="Buy from ${E(name(x))}">${kidsFor(x[0]).map(i=>`<label><input type="checkbox" id="buy${i}" data-b="${i}" ${S.done[i]?'checked':''}><span>${E(name(by[i]))}</span></label>`).join('')}</div>`:''}`).join('')||'<p class="dim" style="padding:12px 0">Nothing found.</p>';
+  const q=$('mq').value.trim().toLowerCase(),has=x=>(name(x)+' '+sub(x)).toLowerCase().includes(q),LS=spots(q?all.filter(x=>has(x)||kidsFor(x[0]).some(i=>has(by[i]))):D[ar].i).slice(0,150);
+  $('mlist').innerHTML=LS.map(x=>`<button data-i="${x[0]}" aria-current="${x[0]==sel}"><span>${kind(x)=='loc'?`<i class="lico"><svg viewBox="0 0 24 24">${ART[artOf(x)]}</svg></i>`:isG(x)?`<i class="star ${kind(x)}"></i>`:isM(x)&&S.done[x[0]]?'<span aria-label="Done">✓ </span>':''}${E(name(x))}${kind(x)=='tele'?'<br><small>Teleport</small>':place(x)?`<br><small>${E(place(x))}</small>`:''}</span><small>${lent.has(String(x[0]))?'Same place':pinned(x[0])?'Pinned':isG(x)&&pinOf(x[0])?'Same place':pins[x[0]]?'Path only':'No pin'}</small></button>${isM(x)&&kidsFor(x[0]).length?`<div class="buys" role="group" aria-label="Buy from ${E(name(x))}">${kidsFor(x[0]).map(i=>`<label><input type="checkbox" id="buy${i}" data-b="${i}" ${S.done[i]?'checked':''}><span>${E(name(by[i]))}</span></label>`).join('')}</div>`:kidsFor(x[0]).length?`<div class="buys drop" role="group" aria-label="Comes with ${E(name(x))}">${kidsFor(x[0]).map(i=>`<span>${E(name(by[i]))}</span>`).join('')}</div>`:''}`).join('')||'<p class="dim" style="padding:12px 0">Nothing found.</p>';
   if(fb&&$('buy'+fb))$('buy'+fb).focus({preventScroll:true});
   places();
   LS.forEach(x=>{if(isG(x))return;const o=pins[x[0]];const gr=graceOf(x),gp=gr&&pinOf(gr[0]);if(o&&o.m==cur&&x[0]!=sel&&!(gp&&sameSpot(o,gp)))L.marker(P(o),{icon:gr?way('grace',22):isNpc(x)?way('npc',25):pinIcon(x,22),title:name(x)}).on('click',()=>choose(x[0])).addTo(lay)});

@@ -322,7 +322,7 @@ const QUESTS=[["White-Faced Varré",[[8,"Points you to Stormveil","He greets new
 ["miss","Talk to the miniature Ranni","Pick up the doll in Ainsel River Main, then talk to it at a grace until she answers."],
 ["do","Defeat the Baleful Shadow, then Astel","The Shadow gives the Discarded Palace Key for the Dark Moon Ring. Astel guards the way to her."],[1241,"Put the ring on her finger","At the Cathedral of Manus Celes. You get the Dark Moon Greatsword, and her ending opens up."]]],
 ["Kenneth Haight",[[25,"Asks you to take back Fort Haight","A noble stuck on a ruin in Mistwood. A knight has taken over his fort."],[49,"Rewards you for freeing the fort","You get the Erdsteel Dagger, and he offers to take you into his service."],[51,"Finds demi-humans in his fort","He's back at the fort, but it's overrun again. Clear it and talk to him."],[1402,"Backs Nepheli as the new lord","In Godrick's throne room after Morgott falls. He has found the ruler he was looking for."]]],
-["Boc the Seamster",[["miss","Free him from the tree","He's disguised as a small tree south of Agheel Lake North. Hit it to change him back. Your list starts at the second location."],[71,"Give him his sewing tools","He's hurt at Coastal Cave. Beat the chiefs inside and return his needle and tools."],[288,"Becomes your seamster","He finds you at Lake-Facing Cliffs and alters clothes for free."],[1140,"Bows to you as his lord","","Your next item is the My Lord gesture, so I think this is where he gives it. Please check."],
+["Boc the Seamster",[[19,"Free him from the tree","He's disguised as a small tree south of Agheel Lake North. Hit it to change him back."],[71,"Give him his sewing tools","He's hurt at Coastal Cave. Beat the chiefs inside and return his needle and tools."],[288,"Becomes your seamster","He finds you at Lake-Facing Cliffs and alters clothes for free."],[1140,"Bows to you as his lord","","Your next item is the My Lord gesture, so I think this is where he gives it. Please check."],
 ["warn","Don't give him a Larval Tear","He asks to be reborn, and it kills him. Use the \"You're beautiful\" Prattling Pate near him for the good ending."]]],
 ["Roderika",[[82,"Mourns her lost companions","She's too afraid to go on to Stormveil. She gives you the Jellyfish Ashes."],[267,"Give her the Chrysalids' Memento","A keepsake from the people who died for her, found in Stormveil."],[268,"Arrives at the Roundtable","She feels useless there. Hewg notices her gift with spirits."],[270,"Becomes a spirit tuner","After you talk to both her and Hewg and rest, she can strengthen your spirit ashes."],[515,"Thanks you for a +4 spirit","She teaches you the Curtsy gesture."],[781,"Roundtable stop after Radahn","","Probably a spirit ash upgrade. I couldn't confirm any new quest talk here."]]],
 ["Knight Bernahl",[[88,"Meet him at the Warmaster's Shack","He sells ashes of war and talks about strength."],[1035,"Found at Volcano Manor","He's here as a recusant, a Tarnished who hunts his own kind."],[1064,"Talk after your first contract","He reacts to you taking part in the hunts."],[1079,"Gives you his own contract","After two contracts he hands you the Letter to Bernahl: join him against two targets in Leyndell."],
@@ -426,7 +426,18 @@ const QUESTS=[["White-Faced Varré",[[8,"Points you to Stormveil","He greets new
 ["miss","Give her an iris","She's dying in the cathedral after Ymir. The Iris of Grace is the kinder choice. Fire Knight Queelign gets the other one."],
 ["miss","Bring her and Anna together","At Rabbath's Rise."]]]];
 const QKEEP=new Set([415,1845,1911,1933,1941,2059,2068,2080,2081,2102,2103,2200,2207,2222]);
-const QV={};QUESTS.forEach((q,i)=>q[1].forEach(s=>{if(typeof s[0]=='number')QV[s[0]]=[i,s]})); // item id to [quest, step]
+const QV={},QBASE=QUESTS.map(q=>[q[0],[...q[1]]]),isStep=s=>!/^(do|miss|warn)$/.test(s[0]); // QV: item id to [quest, step]. Steps that aren't visits are do, miss or warn.
+const numberQuests=()=>{for(const k in QV)delete QV[k];QUESTS.forEach((q,i)=>q[1].forEach(s=>{if(isStep(s))QV[s[0]]=[i,s]}))};numberQuests();
+const nameParts=n=>{const i=n.indexOf(' - ');return i<0?[n.trim(),'']:[n.slice(0,i).trim(),n.slice(i+3).trim()]};
+// Characters Brent adds or changes (k:'npc', named "Who - why you're talking to them") join that person's quest, in checklist order, or start a new one. k:'item' takes one out of its quest.
+function cast(){
+ const at={},key=t=>t.toLowerCase().replace(/’/g,"'");all.forEach((x,i)=>at[x[0]]=i);
+ QUESTS.length=0;QBASE.forEach(q=>QUESTS.push([q[0],q[1].filter(s=>!isStep(s)||(edits[s[0]]||{}).k!='item')]));
+ for(const x of all){const e=edits[x[0]]||{};if(e.k!='npc'||!e.n)continue;const[p,why]=nameParts(e.n);let q=QUESTS.find(q=>key(q[0])==key(p));
+  if(!q&&!why)continue;if(!q)QUESTS.push(q=[p,[]]);if(q[1].some(s=>s[0]==x[0]))continue;
+  for(const z of QUESTS){const j=z[1].findIndex(s=>s[0]==x[0]);if(j>=0)z[1].splice(j,1)}
+  let k=-1;q[1].forEach((s,j)=>{if(isStep(s)&&at[s[0]]<at[x[0]])k=j});q[1].splice(k+1,0,[x[0],why||'Talk to them',''])}
+ numberQuests();if(npc&&QV[npc.v])npc={q:QV[npc.v][0],v:npc.v}}
 // Brent's edits, by item id (or area-<first item id>). An empty edit means the original text.
 const edits={},held=new Set(),evr={};let seen='',fresh=true; // held: moves not saved yet. evr: when each saved edit was last seen, so a slow reply can't undo a newer one.
 const ed=x=>{const e=edits[x[0]];return e&&e.n?e:null};
@@ -440,14 +451,14 @@ const who=x=>{const n=name(x),q=talker(x);return q&&n.startsWith(q+' - ')?q:n},l
 const why=x=>{const w=(edits[x[0]]||{}).w;return w!=null?w:visit(x)?visit(x)[1][2]:''};
 place=x=>ed(x)?ed(x).p||'':nm(x)[1]||x[3];
 const sub=x=>{const e=ed(x);if(e)return[e.p,e.d].filter(Boolean).join('. ');const p=nm(x)[1];return[p&&!x[3].includes(p)?p:'',x[3],x[2]].filter(Boolean).join('. ')};
-// Kinds of row (k in the edit row): '' item or boss, sub (drops from the boss above it, or is bought from the merchant above it), merch (merchant), grace (Site of Grace), tele (teleport to one, passed on the way), loc (location).
+// Kinds of row (k in the edit row): '' item or boss, npc (a character to talk to), sub (drops from the boss above it, or is bought from the merchant above it), merch (merchant), grace (Site of Grace), tele (teleport to one, passed on the way), loc (location).
 // Boss drops and Sites of Grace in the original list start with these kinds. k:'item' turns one back into an ordinary item.
 const SUBS=new Set([61,66,70,90,101,102,107,108,131,141,143,169,174,177,194,200,206,208,209,215,219,224,225,227,235,238,242,245,284,303,325,330,358,364,365,366,377,378,384,385,389,397,400,401,402,403,404,418,419,424,426,427,431,433,460,461,466,503,518,534,544,559,567,570,592,606,637,639,644,645,647,648,657,665,710,711,721,726,735,744,761,773,793,802,803,859,860,862,863,867,869,871,873,881,882,888,893,894,901,904,905,906,907,911,918,921,926,940,942,951,952,959,966,981,989,1030,1042,1044,1050,1051,1053,1056,1057,1058,1059,1072,1074,1121,1122,1123,1131,1132,1137,1161,1162,1168,1169,1174,1175,1182,1185,1190,1196,1198,1201,1207,1209,1210,1211,1212,1226,1231,1240,1259,1267,1283,1284,1285,1286,1287,1298,1299,1335,1340,1358,1359,1360,1361,1381,1394,1405,1415,1435,1440,1442,1444,1452,1453,1460,1461,1462,1463,1464,1474,1475,1480,1500,1501,1502,1503,1504,1512,1520,1528,1529,1534,1535,1536,1537,1538,1541,1546,1547,1554,1555,1556,1557,1558,1562,1563,1571,1574,1579,1580,1581,1582,1583,1588,1592,1595,1596,1597,1599,1600,1612,1614,1630,1645,1646,1678,1707,1708,1727,1728,1729,1730,1731,1732,1755,1756,1757,1758,1759]),GRACES=new Set([32,156,1398,1399]);
 // Merchants added to the original list: [id, name, place, first thing bought there]. Each goes right above that first thing. BUYS is everything bought; it counts as bought only while a merchant is above it.
 const MERCH=[[3001,"Merchant Kale","Church of Elleh",52],[3002,"Nomadic Merchant","West Limgrave",68],[3003,"Nomadic Merchant","North Limgrave",103],[3004,"Brother Corhyn","Roundtable Hold",115],[3005,"Twin Maiden Husks","Roundtable Hold",120],[3006,"Patches","Murkwater Cave",149],[3007,"Nomadic Merchant","East Limgrave",153],[3008,"Nomadic Merchant","Weeping Peninsula",184],[3009,"Isolated Merchant","Weeping Peninsula",221],[3010,"Knight Bernahl","Warmaster's Shack",239],[3011,"Nomadic Merchant","South Liurnia",309],[3012,"Hermit Merchant","Ainsel River",354],[3013,"Nomadic Merchant","North Liurnia",487],[3014,"Abandoned Merchant","Siofra River",509],[3015,"Isolated Merchant","Main Academy Gate",572],[3016,"Nomadic Merchant","South Caelid",754],[3017,"Enia","Roundtable Hold",776],[3018,"Twin Maiden Husks","Roundtable Hold",786],[3019,"Isolated Merchant","Dragonsbarrow",898],[3020,"Nomadic Merchant","Mt. Gelmir",1039],[3021,"Nomadic Merchant","Altus Plateau",1144],[3022,"Hermit Merchant","Leyndell, Capital Outskirts",1265],[3023,"Nomadic Merchant","Mountaintops",1469],[3024,"Thiollier","Pillar Path Cross",1833],[3025,"Enia","Roundtable Hold",1926],[3026,"Count Ymir","Cathedral of Manus Metyr",2069],[3027,"Count Ymir","Cathedral of Manus Metyr",2083],[3028,"Enia","Roundtable Hold",2122],[3029,"Count Ymir","Cathedral of Manus Metyr",2201],[3030,"Enia","Roundtable Hold",2238],[3031,"Enia","Roundtable Hold",2325]],MBEF=Object.fromEntries(MERCH.map(m=>[m[3],m])),MFIRST=Object.fromEntries(MERCH.map(m=>[m[0],m[3]]));
 const MERCHS=new Set([...MERCH.map(m=>m[0]),9,450,521,529,784,1126]),BUYS=new Set([52,53,54,55,56,57,58,68,103,104,115,116,120,149,150,153,154,184,221,239,240,309,354,355,487,509,510,511,572,754,755,776,777,786,898,899,1039,1144,1265,1469,1833,1926,1927,1928,1929,2069,2083,2084,2122,2123,2124,2125,2201,2238,2239,2240,2241,2325,2326,2327,2328,10,11,451,522,523,524,525,530,785,1127]);
 const kind=x=>{const k=(edits[x[0]]||{}).k;return k?(k=='item'?'':k):SUBS.has(+x[0])?'sub':GRACES.has(+x[0])?'grace':MERCHS.has(+x[0])?'merch':BUYS.has(+x[0])?'buy':''};
-const isM=x=>kind(x)=='merch',isBuy=x=>isSub(x)&&isM(by[parent[x[0]]]),formKind=x=>kind(x)!='buy'?kind(x):isSub(x)?'sub':'';
+const isM=x=>kind(x)=='merch',isBuy=x=>isSub(x)&&isM(by[parent[x[0]]]),formKind=x=>kind(x)=='buy'?isSub(x)?'sub':'':kind(x)||(isNpc(x)&&x[0]!=2059?'npc':'');
 const isG=x=>/^(grace|tele|loc)$/.test(kind(x)),isT=x=>kind(x)=='tele',isSub=x=>parent[x[0]]!=null; // isG: shown on the map as a grace or location. isT: a teleport, the only kind that's passed through and not a stop. a sub with nothing above it in its area counts as an ordinary item
 let parent={},kidsOf={};
 const stop=x=>!isT(x)&&!isSub(x),kidsFor=id=>kidsOf[id]||[];
@@ -478,7 +489,7 @@ function rebuild(){
  L.forEach(a=>a.ids.forEach(id=>{const x=by[id];if((edits[id]||{}).x)gone.push(x);else{a.i.push(x);all.push(x)}}));
  D=L.filter(a=>a.i.length);let n=0;L.forEach(a=>{aw[a.first]=Math.min(n,D.length-1);a.ids.forEach(id=>where[id]=Math.min(n,D.length-1));if(a.i.length)n++});
  parent={};kidsOf={};D.forEach(a=>{let p=null;a.i.forEach(x=>{const k=kind(x);if(p!=null&&(k=='sub'||k=='buy'&&isM(by[p]))){parent[x[0]]=p;(kidsOf[p]=kidsOf[p]||[]).push(x[0])}else if(!isG(x))p=x[0]})});
- adopt();if(run){S.cur=aw[at]??where[at]??0;view=aw[va]??where[va]??S.cur;sync()}return true}
+ cast();adopt();if(run){S.cur=aw[at]??where[at]??0;view=aw[va]??where[va]??S.cur;sync()}return true}
 async function loadEdits(){ // true when something changed. Looks back a minute so no edit slips through.
  const since=seen&&new Date(Date.parse(seen)-60000).toISOString();let top=seen;
  for(let from=0;;from+=1000){let q=db.from('er_items').select('id,data,updated_at').order('id').range(from,from+999);if(since)q=q.gte('updated_at',since);
@@ -540,7 +551,7 @@ const pins={};let MAPS=null,mapFresh=false;
 const PLANS={},STATS=['Vigor','Mind','Endurance','Strength','Dexterity','Intelligence','Faith','Arcane'];let mode='list';
 const okMode=st=>st&&/^(level|quest)$/.test(st.data.mode)?st.data.mode:'list';
 // Which quest the overlay shows: npc {q: quest number, v: the visit it's about}.
-let npc=null;const okNpc=st=>{const n=st&&st.data.npc;return n&&QUESTS[n.q]?n:null};
+let npc=null;const okNpc=st=>{const n=st&&st.data.npc;return n&&QV[n.v]?{q:QV[n.v][0],v:n.v}:n&&QUESTS[n.q]?n:null};
 const planKey=()=>{const k=S.lv&&S.lv.plan;return PLANS[k]?k:PLANS.int?'int':Object.keys(PLANS)[0]},plan=()=>PLANS[planKey()];
 const lvAt=()=>{const p=plan(),a=((S.lv||{}).at||{})[planKey()];return a==null?p.from:a},lvN=()=>Math.max(0,Math.min(plan().rows.length,lvAt()-plan().from));
 const setLv=(k,a)=>{const l=S.lv||{};S.lv={plan:k,at:a==null?{...l.at}:{...l.at,[k]:a}}};
@@ -548,16 +559,16 @@ const setLv=(k,a)=>{const l=S.lv||{};S.lv={plan:k,at:a==null?{...l.at}:{...l.at,
 const lvStep=d=>{if(!plan())return;const p=plan(),n=Math.max(0,Math.min(p.rows.length,lvN()+d));setLv(planKey(),p.from+n)};
 // Every row worked out: level l, stat s, value before and after it, and all stats (o) once it's done.
 const lvRows=()=>{const p=plan();let o={...p.base};return p.rows.map((r,i)=>{const was=o[r[0]];o={...o,[r[0]]:was+1};const q={l:p.from+i+1,s:r[0],was,to:was+1,note:r[1]||'',re:r[2]};if(r[2])o={...o,...r[2]};q.o=o;return q})};
-const visits=q=>QUESTS[q][1].filter(s=>typeof s[0]=='number'&&by[s[0]]);
+const visits=q=>QUESTS[q][1].filter(s=>isStep(s)&&by[s[0]]);
 const visitOf=x=>x&&visit(x)?{q:visit(x)[0],v:x[0]}:null;
 // The visit you're at: the next thing on the checklist, or the one just ticked, or the next one coming up.
-const pickNpc=()=>{const up=next(200).map(x=>isBuy(x)?by[parent[x[0]]]:x).map(visitOf);return up[0]||visitOf(by[S.last])||up.slice(0,6).find(Boolean)||up.find(Boolean)||visitOf(lastVisit())||{q:0,v:visits(0)[0][0]}};
+const pickNpc=()=>{const up=next(200).map(x=>isBuy(x)?by[parent[x[0]]]:x).map(visitOf);return up[0]||visitOf(by[S.last])||up.slice(0,6).find(Boolean)||up.find(Boolean)||visitOf(lastVisit())||(q=>({q,v:visits(q)[0][0]}))(QUESTS.findIndex((q,i)=>visits(i).length))};
 const lastVisit=()=>all.filter(x=>visit(x)&&S.done[x[0]]).pop();
 const pickIn=q=>{const l=visits(q),o=l.find(s=>!S.done[s[0]])||l[l.length-1];return o&&{q,v:o[0]}};
 // Next while a quest is showing: tick this visit. A merchant goes back to the checklist instead, to tick what you buy. If it's already ticked, go on to the next NPC if one is next on the checklist, or back to the checklist.
 const questNext=()=>{const x=npc&&by[npc.v];if(x&&!S.done[x[0]]){if(isM(x)&&kidsFor(x[0]).some(i=>open(by[i]))){mode='list';npc=null;return}tickIt(x);return roll()}const n=next(1)[0],v=visitOf(n&&isBuy(n)?by[parent[n[0]]]:n);if(v)npc=v;else{mode='list';npc=null}};
 function questView(flash){
- const n=npc&&visits(npc.q).some(s=>s[0]==npc.v)?npc:pickNpc(),L=QUESTS[n.q][1].filter(s=>typeof s[0]=='number'?by[s[0]]:s[0]=='do'),V=visits(n.q),i=L.findIndex(s=>s[0]==n.v),at=Math.max(0,i-3),done=S.done[n.v]; // nothing after this visit, so the story isn't spoiled
+ const n=npc&&visits(npc.q).some(s=>s[0]==npc.v)?npc:pickNpc(),L=QUESTS[n.q][1].filter(s=>isStep(s)?by[s[0]]:s[0]=='do'),V=visits(n.q),i=L.findIndex(s=>s[0]==n.v),at=Math.max(0,i-3),done=S.done[n.v]; // nothing after this visit, so the story isn't spoiled
  const li=(s,j)=>{const x=by[s[0]],c=j==i?'now'+(done?' fin':''):j<i?'done':s[0]=='do'?'sm':'',t=x?label(x):s[1],w=j==i?why(x):'';return `<li class="${c} ${s[0]=='do'?'sm':''}"><div class="wrap">${E(t)}</div>${w?`<span class="why">${E(w)}</span>`:''}</li>`};
  return `<div class="ov qst ${flash?'got':''}"><div class="sec">${E(QUESTS[n.q][0])}</div><ul>${L.slice(at,i+1).map((s,j)=>li(s,j+at)).join('')}</ul><div class="num">Visit ${V.findIndex(s=>s[0]==n.v)+1} of ${V.length}</div></div>`}
 function levelView(flash){
@@ -644,7 +655,7 @@ ART.npc='<circle cx="8.500" cy="10" r="4" fill="#d9c7a3" stroke="#1d1206" stroke
 const BOSSES=new Set('258 635 822 852 855 1093 1113 1235 1244 1304 1305 1316 1386 1406 1508 1616 1618 1769 1802 1812 1824 1838 1840 1844 1847 1855 1862 1870 1876 1889 1905 1923 1942 1947 1954 1962 1968 1979 1991 2010 2028 2037 2057 2076 2088 2118 2146 2161 2177 2187 2191 2192 2195 2205 2206 2207 2221 2235 2271 2278 2310 n1798430712414 n1798694942620 n1798695400001 n1798776700001'.split(' '));
 const isBoss=x=>{if(!x||isG(x)||isSub(x)||isM(x))return false;const b=(edits[x[0]]||{}).b;return b!=null?!!+b:x[4]=='b'||BOSSES.has(String(x[0]))};
 // People to talk to: quest NPCs, merchants, spirits and Finger Reader Crones. Not bosses, and not Melina at a grace, who gets the star.
-const isNpc=x=>!!x&&!isG(x)&&!isSub(x)&&!isBoss(x)&&!graceOf(x)&&(!!visit(x)&&(!QKEEP.has(+x[0])||x[0]==2059)||isM(x)&&!/communion/i.test(name(x))||/^Melina\b|(\bspirit|\bcrone)(\s+near\b.*)?$/i.test(name(x).replace(/\s*\([^)]*\)$/,'')));
+const isNpc=x=>!!x&&!isG(x)&&!isSub(x)&&!isBoss(x)&&!graceOf(x)&&(kind(x)=='npc'||!!visit(x)&&(!QKEEP.has(+x[0])||x[0]==2059)||isM(x)&&!/communion/i.test(name(x))||/^Melina\b|(\bspirit|\bcrone)(\s+near\b.*)?$/i.test(name(x).replace(/\s*\([^)]*\)$/,'')));
 // Items found in a chest show a chest instead of the gem. CHESTS is the starting list (wagon chests too); c on an item's row turns it on (1) or off (0).
 const CHESTS=new Set([15,37,39,40,41,48,75,95,102,111,139,145,163,164,167,181,186,192,197,212,222,229,232,250,261,275,276,313,314,317,327,347,348,412,416,422,434,439,442,443,444,449,455,482,541,542,545,547,556,584,588,589,593,598,607,649,650,651,652,667,669,716,717,718,722,723,729,730,737,738,740,763,782,783,806,810,835,836,837,840,843,883,908,931,933,934,935,936,937,938,949,953,986,987,1020,1021,1112,1124,1134,1138,1139,1171,1172,1179,1188,1199,1216,1217,1220,1223,1227,1234,1236,1243,1245,1252,1257,1264,1341,1382,1437,1447,1450,1471,1539,1542,1560,1568,1584,1593,1643,1650,1653,1659,1668,1718,1719,1720,1721,1723,1733,1774,1785,1807,1814,1820,1835,1883,1912,1913,1918,1921,1922,1935,1945,1946,1961,1964,2008,2019,2020,2036,2040,2062,2138,2155,2160,2268,2270]);
 const chestOn=id=>{const c=(edits[id]||{}).c;return c!=null?!!+c:CHESTS.has(+id)};
@@ -969,7 +980,7 @@ function drawQuest(){
  if(!npc||!visits(npc.q).some(s=>s[0]==npc.v))npc=pickNpc();
  const fo=document.activeElement&&document.activeElement.id,fs=qEdit&&/^qe/.test(fo||'')&&[document.activeElement.selectionStart,document.activeElement.selectionEnd],[nameQ,steps]=QUESTS[npc.q],here=pickNpc(),KIND={do:'Do this',miss:'Not in your checklist',warn:'Careful'};
  $('qst').innerHTML=`<div class="head"><h2>${E(nameQ)}</h2><div class="row"><select id="qpick" aria-label="NPC">${QUESTS.map((q,i)=>visits(i).length?`<option value="${i}" ${i==npc.q?'selected':''}>${E(q[0])}</option>`:'').join('')}</select>${here.v!=npc.v?`<button id="qhere">Go to ${E(QUESTS[here.q][0])}</button>`:''}</div></div>
- <div id="qsteps">${steps.map((s,i)=>{const x=typeof s[0]=='number'&&by[s[0]];if(!x)return typeof s[0]=='number'?'':`<div class="it note ${s[0]}"><div style="padding:10px 0"><small class="kind">${KIND[s[0]]}</small><b>${E(s[1])}</b><small>${E(s[2])}</small></div></div>`;
+ <div id="qsteps">${steps.map((s,i)=>{const x=isStep(s)&&by[s[0]];if(!x)return isStep(s)?'':`<div class="it note ${s[0]}"><div style="padding:10px 0"><small class="kind">${KIND[s[0]]}</small><b>${E(s[1])}</b><small>${E(s[2])}</small></div></div>`;
   if(qEdit&&qEdit.id==x[0])return `<form class="ed" id="qform"><label>Short reason, shown in the video<input type="text" id="qen" maxlength="110" value="${E(qEdit.n)}"></label><label>Longer explanation, shown in the video for this visit<textarea id="qew" rows="3" maxlength="400">${E(qEdit.w)}</textarea></label><div class="row"><button class="go">Save changes</button><button type="button" id="qcancel">Cancel</button></div></form>`;
   const on=!!S.done[x[0]];return `<div class="it ${on?'on':''} ${x[0]==npc.v?'nx':''}"><label><input type="checkbox" id="q${x[0]}" data-q="${x[0]}" ${on?'checked':''}><span><b>${E(label(x))}</b>${why(x)?`<small>${E(why(x))}</small>`:''}<small>${E([place(x),area(D[where[x[0]]])].filter(Boolean).join(', '))}</small>${s[3]?`<small class="kind">Worth checking: ${E(s[3])}</small>`:''}</span></label><div class="acts">${x[0]==npc.v?'<span class="dim" style="padding:0 8px">In the video</span>':`<button data-qv="${x[0]}">Show in the video</button>`}<button data-qe="${x[0]}">Edit</button></div></div>`}).join('')}</div>`;
  if(fo&&/^q/.test(fo)&&$(fo)){$(fo).focus({preventScroll:true});if(fs&&$(fo).setSelectionRange)$(fo).setSelectionRange(...fs)}}
@@ -992,10 +1003,11 @@ const endOf=v=>D[v].tail;
 function form(){
  const [m,id]=editing.includes?.(':')?editing.split(':'):[String(editing).startsWith('area-')?'area':'item',String(editing)],e=edits[id]||{};
  const inp=(k,l,n=140)=>`<label>${l}<input type="text" name="${k}" id="ed${k}" maxlength="${n}" value="${E(draft[k]||'')}"></label>`;
- const item=inp('n',m=='new'?'First item in it':'Name')+inp('p','Place, shown under the name in the video')+`<label>Details, shown only on this page<textarea name="d" id="edd" rows="2" maxlength="600">${E(draft.d||'')}</textarea></label>`;
- const pickKind=`<label>What it is<select name="k" id="edk">${[['','Item or boss'],['sub','Drops from the boss above, or bought from the merchant above'],['merch','Merchant'],['grace','Site of Grace'],['tele','Teleport to a Site of Grace'],['loc','Location (dungeon, ruins, town)']].map(([v,l])=>`<option value="${v}" ${(draft.k||'')==v?'selected':''}>${l}</option>`).join('')}</select></label><label>Icon on the map<select name="c" id="edc"><option value="">Usual icon</option><option value="1" ${draft.c=='1'?'selected':''}>Chest (an item you get from a chest)</option><option value="b" ${draft.c=='b'?'selected':''}>Boss</option></select></label>`;
+ const pc=(m=='item'||m=='add')&&draft.k=='npc';
+ const item=(pc?`<label>Who<input type="text" name="who" id="edwho" list="cast" maxlength="60" value="${E(draft.who||'')}"></label><datalist id="cast">${[...new Set(QUESTS.map(q=>q[0]))].sort().map(q=>`<option value="${E(q)}">`).join('')}</datalist>`+inp('r','Why you’re talking to them, a few words shown in the video',110)+`<label>Longer explanation, shown in the video on their quest<textarea name="w" id="edw" rows="3" maxlength="400">${E(draft.w||'')}</textarea></label>`:inp('n',m=='new'?'First item in it':'Name'))+inp('p','Place, shown under the name in the video')+`<label>Details, shown only on this page<textarea name="d" id="edd" rows="2" maxlength="600">${E(draft.d||'')}</textarea></label>`;
+ const pickKind=`<label>What it is<select name="k" id="edk">${[['','Item or boss'],['npc','Character (someone you talk to)'],['sub','Drops from the boss above, or bought from the merchant above'],['merch','Merchant'],['grace','Site of Grace'],['tele','Teleport to a Site of Grace'],['loc','Location (dungeon, ruins, town)']].map(([v,l])=>`<option value="${v}" ${(draft.k||'')==v?'selected':''}>${l}</option>`).join('')}</select></label><label>Icon on the map<select name="c" id="edc"><option value="">Usual icon</option><option value="1" ${draft.c=='1'?'selected':''}>Chest (an item you get from a chest)</option><option value="b" ${draft.c=='b'?'selected':''}>Boss</option></select></label>`;
  const x=(k,l)=>`<button type="button" data-x="${k}">${l}</button>`;
- return `<form class="ed" style="width:100%">${m=='item'||m=='add'?item+pickKind:inp('a',m=='area'?'Area name':'New area name')+(m=='new'?item:'')}<div class="row"><button class="go">${{item:'Save changes',area:'Save changes',add:'Add item',split:'Start area here',new:'Add area'}[m]}</button>${x('cancel','Cancel')}${
+ return `<form class="ed" style="width:100%">${m=='item'||m=='add'?pickKind.split('</label>')[0]+'</label>'+item+pickKind.split('</label>').slice(1).join('</label>'):inp('a',m=='area'?'Area name':'New area name')+(m=='new'?item:'')}<div class="row"><button class="go">${{item:'Save changes',area:'Save changes',add:'Add item',split:'Start area here',new:'Add area'}[m]}</button>${x('cancel','Cancel')}${
  m=='item'?x('add','Add item below')+(isSub(by[id])||aw[id]!=null||home[id]!=D[where[id]].first||D[where[id]].i[0][0]==id?'':x('split','Start new area here'))+(e.n&&e.after==null?x('restore','Restore original text'):'')+x('remove','Remove item'):''}${
  m=='area'?(e.brk?x('merge','Merge into area above'):e.n?x('restore','Restore original text'):''):''}</div></form>`}
 function edit(id,d){editing=id;draft=d;draw();const q=()=>$('body').querySelector('.ed input');
@@ -1044,14 +1056,17 @@ async function saveRows(rows,then){
   if(then)view=(then[0]=='@'?aw[then.slice(1)]:where[then])??view;draw();navTo();say(dirty?'Saving':'All changes saved')}
  catch(e){console.error(e);say('Edit not saved. Check your connection and save again.',1)}
  finally{saving=false}}
-$('body').addEventListener('input',e=>{if(e.target.closest('.ed'))draft[e.target.name]=e.target.value});
+$('body').addEventListener('input',e=>{if(!e.target.closest('.ed')||e.target.closest('#qform'))return;const was=draft.k;draft[e.target.name]=e.target.value;
+ if(e.target.name=='k'&&(draft.k=='npc')!=(was=='npc')){if(draft.k=='npc')[draft.who,draft.r]=nameParts(draft.n||'');else draft.n=[draft.who,draft.r].map(t=>(t||'').trim()).filter(Boolean).join(' - ');draw();$('edk').focus()}});
 $('body').addEventListener('keydown',e=>{if(e.key=='Escape'&&e.target.closest('.ed'))closeEdit()});
 $('body').addEventListener('submit',e=>{const f=e.target.closest('.ed');if(!f)return;e.preventDefault();if(e.submitter)e.submitter.disabled=true;
  const t=k=>(draft[k]||'').replace(/\s+/g,' ').trim(),ed=String(editing),i=ed.indexOf(':'),m=i<0?(ed.startsWith('area-')?'area':'item'):ed.slice(0,i),id=ed.slice(i+1);
+ const pc=(m=='item'||m=='add')&&draft.k=='npc';if(pc){const p=t('who').replace(/ - /g,', ');draft.n=p&&p+(t('r')?' - '+t('r'):'')}
  const lack=[m!='item'&&m!='add'?'a':'',m!='area'&&m!='split'?'n':''].filter(Boolean).find(k=>!t(k));
- if(lack){say('Give it a name before saving.',1);if(e.submitter)e.submitter.disabled=false;$('ed'+lack).focus();return}
+ if(lack){say('Give it a name before saving.',1);if(e.submitter)e.submitter.disabled=false;$(pc?'edwho':'ed'+lack).focus();return}
  const txt={n:t('n'),p:t('p'),d:t('d')},nid='n'+Date.now(),K=draft.k||'';
  if(m=='item'&&K!=formKind(by[id]))txt.k=K||'item';if(m=='add'&&K)txt.k=K;
+ if(pc){if(m=='item'&&nameParts(txt.n)[0]!=nameParts(name(by[id]))[0])txt.k='npc';if(t('w')||m=='item'&&t('w')!=why(by[id]))txt.w=t('w')}
  const C=draft.c=='1'?1:0,F=draft.c=='b'?1:0;if(m=='item'&&C!=chestOn(id)&&!F||m=='add'&&C)txt.c=C;if(m=='item'&&F!=isBoss(by[id])||m=='add'&&F)txt.b=F;
  // A new row never lands between an item and what comes with it.
  const g=m=='add'?(isSub(by[id])?(K=='sub'?null:parent[id]):id):null,spot=g!=null&&kidsFor(g).length?String(kidsFor(g).slice(-1)[0]):id;
@@ -1066,7 +1081,7 @@ $('body').addEventListener('click',e=>{const x=e.target.dataset.x,id=editing;
  if(x=='remove')saveRows([[id,{...edits[id],x:1}],...kidsFor(id).filter(i=>kind(by[i])=='sub').map(i=>[i,{...edits[i],k:'item'}])],D[view].ids.find(k=>k!=id));
  if(x=='add')edit('add:'+id,{});if(x=='split')edit('split:'+id,{});
  const back=e.target.dataset.back;if(back){const{x:_,...d}=edits[back];saveRows([[back,d]],back)}
- const i=e.target.dataset.e;if(i){const o=by[i],w=ed(o);edit(o[0],w?{k:formKind(o),c:isBoss(o)?'b':chestOn(o[0])?'1':'',n:w.n,p:w.p||'',d:w.d||''}:{k:formKind(o),c:isBoss(o)?'b':chestOn(o[0])?'1':'',n:nm(o)[0],p:place(o),d:[o[3]!=place(o)?o[3]:'',o[2]].filter(Boolean).join('. ')})}
+ const i=e.target.dataset.e;if(i){const o=by[i],w=ed(o),[who,r]=nameParts(name(o)),pc={who,r,w:why(o)};edit(o[0],w?{...pc,k:formKind(o),c:isBoss(o)?'b':chestOn(o[0])?'1':'',n:w.n,p:w.p||'',d:w.d||''}:{...pc,k:formKind(o),c:isBoss(o)?'b':chestOn(o[0])?'1':'',n:nm(o)[0],p:place(o),d:[o[3]!=place(o)?o[3]:'',o[2]].filter(Boolean).join('. ')})}
  if(e.target.id=='rename')edit(akey(D[view]),{a:area(D[view])});
  if(e.target.id=='additem')edit('add:'+D[view].i[D[view].i.length-1][0],{});
  if(e.target.id=='addarea')edit('new:'+endOf(view),{})});

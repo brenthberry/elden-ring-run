@@ -592,7 +592,7 @@ const isExit=x=>kind(x)=='loc'&&/^exit\b/i.test(name(x).trim());
 // The interior an item is probably in: its own name's, or that of the location just before it. A Site of Grace somewhere else, or ten items, means you've left.
 const roomOf=id=>{const i=all.findIndex(x=>x[0]==id);if(i<0||kind(all[i])=='loc')return;let n=0;for(let j=i;j>=0&&n<=10;j--){const x=all[j];if(isSub(x))continue;if(isG(x)){if(isExit(x))return;const k=mapFor(x);if(k||kind(x)=='loc'||kind(x)=='tele')return k;if(kind(x)=='grace')return}n++}};
 // Where you come back out of an interior: that place's own pin, if it's on the map the way goes on with. "Exit ..." stops are pinned inside, so they're passed over.
-const exitPin=(id,m,room)=>{for(let j=all.findIndex(x=>x[0]==id)-1;j>=0;j--)if(kind(all[j])=='loc'&&mapFor(all[j])==room){const p=pinOf(all[j][0]);if(p&&p.m==m)return p}return null};
+const exitPin=(id,m,room)=>{if(by[id]&&kind(by[id])=='loc'&&mapFor(by[id])==room)return null;for(let j=all.findIndex(x=>x[0]==id)-1;j>=0;j--)if(kind(all[j])=='loc'&&mapFor(all[j])==room){const p=pinOf(all[j][0]);if(p&&p.m==m)return p}return null};
 const getMaps=async()=>{try{const r=await fetch('maps/maps.json',{cache:'no-cache'});if(r.ok){const m=await r.json();if(Object.keys(m).length)MAPS=m}else if(r.status!=404)throw r.status}catch(e){console.error(e);return false}return true};
 const script=(tag,o)=>new Promise((ok,no)=>{const s=Object.assign(document.createElement(tag),o,{onload:ok,onerror:no});document.head.append(s)});
 const leaflet=async()=>{if(window.L)return;const b='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet';await Promise.all([script('link',{rel:'stylesheet',href:b+'.css'}),script('script',{src:b+'.js'})])};
@@ -689,7 +689,9 @@ function makeMap(el,opt){
  const m=L.map(el,{crs:L.CRS.Simple,minZoom:-6,maxZoom:3,zoomSnap:0,attributionControl:false,...opt});let cur='',tiles;
  m.use=id=>{if(cur==id)return;cur=id;if(tiles)tiles.remove();const{w,h}=MAPS[id],b=L.latLngBounds([-h+1,1],[-1,w-1]);
   tiles=L.tileLayer('',{tileSize:TILE,minZoom:-6,maxZoom:3,minNativeZoom:-2,maxNativeZoom:0,noWrap:true,bounds:b,keepBuffer:1});
-  tiles.getTileUrl=c=>`maps/${id}/${-c.z}/${c.x}_${c.y}.webp`;const it=tiles._initTile;tiles._initTile=function(t){it.call(this,t);t.style.width=t.style.height=TILE+1+'px'};tiles.addTo(m);m.getContainer().style.setProperty('background',MAPS[id].bg||'','important');m.setMaxBounds(L.latLngBounds([-h,0],[0,w]).pad(inside(id)?2:.3))};
+  tiles.getTileUrl=c=>`maps/${id}/${-c.z}/${c.x}_${c.y}.webp`;const it=tiles._initTile;tiles._initTile=function(t){it.call(this,t);t.style.width=t.style.height=TILE+1+'px'};tiles.addTo(m);m.getContainer().style.setProperty('background',MAPS[id].bg||'','important');const B=L.latLngBounds([-h,0],[0,w]).pad(inside(id)?2:.3);
+  // Switching maps: setMaxBounds would start sliding the old view into the new map, and the slide carried on after the view was set.
+  if(m._loaded&&m.options.maxBounds){m.stop();m.options.maxBounds=B}else m.setMaxBounds(B)};
  m.which=()=>cur;return m}
 const trail=(g,layer,s=1)=>{const ll=g.map(P);if(ll.length<2)return;
  L.polyline(ll,{color:'#06182c',weight:9*s,opacity:.8,interactive:false}).addTo(layer);

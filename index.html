@@ -44,6 +44,8 @@ body.obs{background:transparent!important;overflow:hidden;--u:1vw}
 .ov{position:absolute;isolation:isolate;top:calc(3*var(--u));right:calc(2.4*var(--u));width:calc(29*var(--u));color:#fff;font:700 calc(1.75*var(--u))/1.18 Philosopher,Optima,"Trebuchet MS",sans-serif;text-align:end;text-shadow:0 0 .3em #06182c,0 .06em .15em #06182c,0 0 .1em #06182c}
 .ov::before{content:"";position:absolute;z-index:-1;inset:calc(-3*var(--u)) calc(-2.4*var(--u)) calc(-9*var(--u)) calc(-12*var(--u));background:radial-gradient(ellipse at 100% 32%,#0b2c50f0 35%,#0b2c5000 70%)}
 .ov ul{list-style:none;margin:calc(.8*var(--u)) 0 0;padding:0;position:relative}.ov .cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* The name of the stop viewers are at may take up to three lines. */
+.ov .two{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;text-wrap:balance;overflow-wrap:anywhere;line-height:1.12;padding-bottom:.08em}
 .ov .sec{font-size:calc(2.35*var(--u));line-height:1.08;color:#9be8ff;padding-right:calc(3*var(--u))}
 .ov ul::before{content:"";position:absolute;right:calc(.76*var(--u));top:calc(1*var(--u));bottom:calc(-2*var(--u));width:calc(.14*var(--u));background:#7be0ff99}
 .ov li{position:relative;padding:calc(.5*var(--u)) calc(3*var(--u)) calc(.5*var(--u)) 0}
@@ -523,7 +525,7 @@ function overlay(flash){
  const extra=x=>{const k=kidsFor(x[0]).filter(id=>S.done[id]).map(id=>by[id]);return k.length?`<div class="with">${k.slice(0,k.length>5?4:5).map((y,i)=>`<span class="cut" style="--i:${i}">${E(name(y))}</span>`).join('')}${k.length>5?`<span style="--i:4">and ${k.length-4} more</span>`:''}</div>`:''};
  // What will come with an item that isn't ticked yet: drops and rewards, up to five under the one viewers are at and two under the ones after it.
  const drops=(x,most)=>{const k=kidsFor(x[0]).filter(id=>!S.skip[id]),n=k.length>most?most-(most>2?1:0):k.length;return k.length?`<div class="with soon">${k.slice(0,n).map(id=>`<span class="cut">${E(name(by[id]))}</span>`).join('')}${k.length>n?`<span>and ${k.length-n} more</span>`:''}</div>`:''};
- const li=(x,c)=>{const tw=c=='now'&&who(x)!=name(x),wp=c=='done'?[]:warpsTo(x);return `<li class="${c} ${wp.length?'wpd':''}" style="--n:${wp.length}">${wp.map(w=>`<span class="cut wp">${E(w)}</span>`).join('')}<div class="cut">${E(title(x))}</div>${c!='done'&&(tw||spot(x))?`<span class="${tw?'wrap talk':'cut'}">${E(tw?label(x):spot(x))}</span>`:''}${c=='done'?extra(x):isM(x)?c=='now'&&kidsFor(x[0]).length?buying(x):'':drops(x,c=='now'?5:2)}</li>`};
+ const li=(x,c)=>{const tw=c=='now'&&who(x)!=name(x),wp=c=='done'?[]:warpsTo(x);return `<li class="${c} ${wp.length?'wpd':''}" style="--n:${wp.length}">${wp.map(w=>`<span class="cut wp">${E(w)}</span>`).join('')}<div class="${c=='now'?'two':'cut'}">${E(title(x))}</div>${c!='done'&&(tw||spot(x))?`<span class="${tw?'wrap talk':'cut'}">${E(tw?label(x):spot(x))}</span>`:''}${c=='done'?extra(x):isM(x)?c=='now'&&kidsFor(x[0]).length?buying(x):'':drops(x,c=='now'?5:2)}</li>`};
  return `<div class="ov ${flash?shopping?'bought':'got':''}"><div class="sec">${E(area(s))}</div><ul>${g?li(g,'done'):''}${up.map((x,i)=>li(x,i?'':'now')).join('')||`<li class="now">${ending()}</li>`}</ul><div class="num">${nDone(s)} of ${counted(s).length}</div></div>`}
 
 /* ---------- route map ---------- */
@@ -649,8 +651,8 @@ const TODO=/^(collect|get|rest at|use the|listen|activate|talk to|compound mauso
 const iconOf=x=>{if(!x||isG(x)||isM(x))return'';if(isBoss(x))return'boss';if(isChest(x))return'chest';const n=name(x);if(/^sword monument\b/i.test(n))return'sword';if(/^(trapped|ensnaring) chest\b/i.test(n))return'chest';if(/^(collect|get|rest at)\b.*\bsite of grace$/i.test(n.trim()))return'grace';
  return/\bgolden seed\b/i.test(n)?'seed':/\bsacred tear\b/i.test(n)?'tear':/\bscadutree fragment/i.test(n)?'frag':/\brevered spirit ash/i.test(n)?'ash':/\bmap\b/i.test(n)||x[0]==1047||x[0]==1205?'scroll':TODO.test(n)?'':'item'};
 const pinIcon=(x,s,c='')=>{const t=iconOf(x);return t?way(t,t=='item'?s*.9:s,c+(t=='boss'?' foe':'')):gem(c?'now':'',c?s*.6:13)};
-// A location's icon goes by its name: ruins, forts, evergaols, towers ("Rise" or "Tower"), churches, and the doorway for caves, dungeons, mines and everything else.
-const artOf=x=>kind(x)!='loc'?'grace':/\bruins?\b/i.test(name(x))?'ruins':/\bfort\b/i.test(name(x))?'fort':/\bevergaol\b/i.test(name(x))?'gaol':/\b(rise|tower)\b/i.test(name(x))?'tower':/\bchurch\b/i.test(name(x))?'church':'loc';
+// A location's icon goes by its name: ruins, forts and castles, evergaols, towers ("Rise" or "Tower"), churches, and the doorway for caves, dungeons, mines and everything else.
+const artOf=x=>kind(x)!='loc'?'grace':/\bruins?\b/i.test(name(x))?'ruins':/\b(fort|castle)\b/i.test(name(x))?'fort':/\bevergaol\b/i.test(name(x))?'gaol':/\b(rise|tower)\b/i.test(name(x))?'tower':/\bchurch\b/i.test(name(x))?'church':'loc';
 const named=(q,s,lab,c='')=>icon(`<i class="way ${c}" style="width:${s}px;height:${s}px"><svg viewBox="0 0 24 24">${ART[q.a]}</svg></i>${lab?`<b class="glab ${q.a=='grace'?'grace':'loc'} ${c}" style="font-size:${labSize(s)}px">${E(q.l||'')}</b>`:''}`,s),labSize=s=>Math.max(11,s*.52);
 const WAYS={warp:'Warp',down:'Way down',up:'Way up',portal:'Portal',coffin:'Coffin'};
 const icon=(html,s)=>L.divIcon({className:'',iconSize:[s,s],html});
